@@ -1,0 +1,2444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AALRT Model Simulation — Abo Junction to Saris</title>
+<style>
+  :root {
+    --bg: #0a1220;
+    --panel: #111c30;
+    --card: #172640;
+    --line: #293e61;
+    --txt: #eef4fc;
+    --muted: #93a9c9;
+    --accent: #38bdf8;
+    --green: #22c55e;
+    --amber: #f59e0b;
+    --red: #ef4444;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+    background: var(--bg); color: var(--txt);
+    font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    user-select: none; -webkit-user-select: none;
+  }
+
+  .app {
+    display: flex; flex-direction: column;
+    width: 100vw; height: 100vh; padding: 7px 10px; gap: 7px;
+  }
+
+  /* Compact Header */
+  header {
+    flex: 0 0 auto;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 9px;
+    padding: 5px 14px;
+  }
+  .title-wrap { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 14.5px; font-weight: 700; color: #f8fafc; letter-spacing: 0.2px; }
+  header span.sub { font-size: 11.5px; color: var(--muted); }
+  .model-badge {
+    font: 700 11px var(--mono); color: #7dd3fc;
+    background: rgba(56, 189, 248, 0.14); border: 1px solid rgba(56, 189, 248, 0.45);
+    padding: 3px 10px; border-radius: 999px; white-space: nowrap;
+  }
+
+  /* 1. Large Top Corridor Panel: Full width, ~1/3 screen height */
+  .corridor-panel {
+    flex: 0 0 34%; min-height: 185px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 9px;
+    display: flex; flex-direction: column; overflow: hidden; position: relative;
+  }
+  .panel-head {
+    flex: 0 0 auto;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 4px 12px; background: rgba(23, 38, 64, 0.85); border-bottom: 1px solid var(--line);
+    font-size: 11.5px; font-weight: 700; color: #dbeafe;
+  }
+  .panel-head .note { font: 600 10.5px var(--mono); color: var(--muted); }
+  .exag-tag {
+    font: 700 10.5px var(--mono); color: #fde68a;
+    background: rgba(245, 158, 11, 0.16); border: 1px solid rgba(245, 158, 11, 0.48);
+    padding: 2px 8px; border-radius: 5px;
+  }
+
+  .canvas-box { flex: 1 1 auto; position: relative; min-height: 0; width: 100%; }
+  .canvas-box canvas { display: block; width: 100%; height: 100%; }
+  #cv-graph { cursor: ew-resize; touch-action: none; }
+
+  /* Illustration-only notice when A > 1.4 */
+  .illus-note {
+    position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%);
+    z-index: 8; display: none;
+    background: rgba(15, 23, 42, 0.88); border: 1px solid rgba(251, 191, 36, 0.55);
+    color: #fde68a; font: 600 10.5px var(--mono);
+    padding: 3px 10px; border-radius: 6px; white-space: nowrap;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.4);
+  }
+  .illus-note.show { display: block; }
+
+  /* Impossible Distance Overlay */
+  .warn-overlay {
+    position: absolute; inset: 0; z-index: 10;
+    display: none; align-items: center; justify-content: center;
+    background: rgba(10, 18, 32, 0.80); backdrop-filter: blur(2px);
+  }
+  .warn-overlay.show { display: flex; }
+  .warn-box {
+    background: rgba(153, 27, 27, 0.94); border: 1px solid #f87171;
+    color: #fff; font-weight: 700; font-size: 15px;
+    padding: 10px 20px; border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,0.45);
+  }
+
+  /* Lower 2-Column Workspace */
+  .lower {
+    flex: 1 1 auto; min-height: 0;
+    display: grid; grid-template-columns: 1.18fr 1fr; gap: 8px;
+  }
+  .col { display: flex; flex-direction: column; gap: 7px; min-height: 0; }
+
+  .panel {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 9px;
+    display: flex; flex-direction: column; overflow: hidden; position: relative;
+  }
+  .cabin-panel { flex: 1 1 auto; min-height: 0; }
+  .ctrl-panel { flex: 0 0 auto; padding: 8px 10px; gap: 7px; }
+
+  /* Sliders */
+  .sliders { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .s-item {
+    background: var(--card); border: 1px solid var(--line); border-radius: 7px;
+    padding: 5px 8px; display: flex; flex-direction: column; gap: 3px;
+  }
+  .s-top { display: flex; justify-content: space-between; align-items: baseline; gap: 4px; }
+  .s-top label { font-size: 10.8px; font-weight: 700; color: #cbd5e1; }
+  .s-top span { font: 700 11px var(--mono); color: var(--accent); }
+  .s-item input[type="range"] { width: 100%; margin: 0; accent-color: var(--accent); cursor: pointer; }
+  .s-sub { font: 9.5px var(--mono); color: var(--muted); display: flex; justify-content: space-between; }
+
+  /* Buttons */
+  .btn-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
+  button {
+    background: var(--card); color: var(--txt); border: 1px solid #39537d;
+    border-radius: 7px; padding: 6px 9px; font-size: 12px; font-weight: 700;
+    cursor: pointer; transition: all 0.14s ease;
+  }
+  button:hover { border-color: var(--accent); background: #22375c; }
+  button.primary { background: #0284c7; border-color: #38bdf8; color: #fff; }
+  button.primary:hover { background: #0369a1; }
+  button.preset-active { background: #15803d; border-color: #4ade80; color: #fff; }
+
+  /* Right Column KPIs + Interactive Graph */
+  .kpi-row {
+    flex: 0 0 auto;
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px;
+  }
+  .kpi {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 9px;
+    padding: 7px 9px; display: flex; flex-direction: column; justify-content: center;
+  }
+  .kpi .k-lbl { font-size: 9.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.45px; color: var(--muted); }
+  .kpi .k-val { font: 700 16px var(--mono); color: #f8fafc; margin: 2px 0 1px; }
+  .kpi .k-sub { font: 9.8px var(--mono); color: #8da6c9; }
+  .kpi.warn { border-color: var(--red); }
+  .kpi.warn .k-val { color: #fca5a5; font-size: 12.5px; }
+
+  .graph-panel { flex: 1 1 auto; min-height: 0; }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- HEADER -->
+  <header>
+    <div class="title-wrap">
+      <h1>Addis Ababa Light Rail — Abo Junction to Saris (621.45 m)</h1>
+      <span class="sub">Quintic Velocity Profile: f(u) = 10u³ − 15u⁴ + 6u⁵</span>
+    </div>
+    <span class="model-badge">Model simulation</span>
+  </header>
+
+  <!-- 1. LARGE CORRIDOR VIEW (FULL WIDTH, ~1/3 SCREEN HEIGHT) -->
+  <section class="corridor-panel">
+    <div class="panel-head">
+      <span>1. Addis Ababa Light Rail: Abo Junction (0 m) → Saris (621.45 m)</span>
+      <span class="note" id="corridor-status">t = 0.0 s · x = 0.0 m · v = 0.0 km/h</span>
+    </div>
+    <div class="canvas-box">
+      <canvas id="cv-track"></canvas>
+      <div class="warn-overlay" id="warn-track">
+        <div class="warn-box">Not possible on this distance</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- LOWER 2-COLUMN WORKSPACE -->
+  <div class="lower">
+    <!-- LEFT: INSIDE CARRIAGE VIEW + SLIDERS + BUTTONS -->
+    <div class="col">
+      <section class="panel cabin-panel">
+        <div class="panel-head">
+          <span>2. Inside Carriage — Standing &amp; Seated Passengers</span>
+          <span class="exag-tag">movement exaggerated</span>
+        </div>
+        <div class="canvas-box">
+          <canvas id="cv-cabin"></canvas>
+          <div class="illus-note" id="illus-note">Illustration only, not predicted by the model.</div>
+        </div>
+      </section>
+
+      <section class="panel ctrl-panel">
+        <div class="sliders">
+          <div class="s-item">
+            <div class="s-top">
+              <label for="sl-v">Top speed V</label>
+              <span id="val-v">10.89 m/s</span>
+            </div>
+            <input id="sl-v" type="range" min="6.5" max="11" step="0.01" value="10.89" />
+            <div class="s-sub"><span>6.5</span><span id="sub-v">39.2 km/h</span><span>11.0</span></div>
+          </div>
+
+          <div class="s-item">
+            <div class="s-top">
+              <label for="sl-a">Peak accel A</label>
+              <span id="val-a">0.743 m/s²</span>
+            </div>
+            <input id="sl-a" type="range" min="0.2" max="1.5" step="0.001" value="0.743" />
+            <div class="s-sub"><span>0.2</span><span id="sub-ta">ta = 27.5 s</span><span>1.5</span></div>
+          </div>
+
+          <div class="s-item">
+            <div class="s-top">
+              <label for="sl-b">Peak braking B</label>
+              <span id="val-b">0.854 m/s²</span>
+            </div>
+            <input id="sl-b" type="range" min="0.2" max="1.5" step="0.001" value="0.854" />
+            <div class="s-sub"><span>0.2</span><span id="sub-tb">tb = 23.9 s</span><span>1.5</span></div>
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <button id="btn-play" class="primary">Play</button>
+          <button id="btn-reset">Reset</button>
+          <button id="btn-base">Baseline</button>
+          <button id="btn-comfort">Comfort</button>
+        </div>
+      </section>
+    </div>
+
+    <!-- RIGHT: LIVE VALUES + DRAGGABLE VELOCITY-TIME GRAPH (UNCHANGED) -->
+    <div class="col">
+      <div class="kpi-row">
+        <div class="kpi" id="kpi-time">
+          <span class="k-lbl">Travel Time</span>
+          <span class="k-val" id="out-time">82.76 s</span>
+          <span class="k-sub" id="out-tcur">Elapsed: 0.0 s</span>
+        </div>
+        <div class="kpi" id="kpi-jerk">
+          <span class="k-lbl">Peak Jerk</span>
+          <span class="k-val" id="out-jerk">0.110 m/s³</span>
+          <span class="k-sub" id="out-jcur">Live j: 0.000 m/s³</span>
+        </div>
+        <div class="kpi" id="kpi-energy">
+          <span class="k-lbl">Recovered Braking Energy</span>
+          <span class="k-val" id="out-energy">0.269–0.308 kWh</span>
+          <span class="k-sub">r = 25.64%–29.41%</span>
+        </div>
+      </div>
+
+      <section class="panel graph-panel">
+        <div class="panel-head">
+          <span>Velocity–Time Graph v(t) — Drag Marker to Scrub</span>
+          <span class="note" id="graph-note">ta=27.5s · tc=31.4s · tb=23.9s</span>
+        </div>
+        <div class="canvas-box">
+          <canvas id="cv-graph"></canvas>
+          <div class="warn-overlay" id="warn-graph">
+            <div class="warn-box">Not possible on this distance</div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+
+  // =========================================================================
+  // EXACT PROJECT CONSTANTS & QUINTIC CALCULUS MODEL (UNCHANGED)
+  // =========================================================================
+  const D = 621.45;       // Fixed modelled distance (m)
+  const M = 63640.0;      // Loaded mass (kg)
+  const R_MIN = 0.2564;   // Lower regenerative recovery fraction
+  const R_MAX = 0.2941;   // Upper regenerative recovery fraction
+  const PLAY_SPEED = 4.0; // 4x real-time for concise presentation
+
+  const fQ    = u => 10 * u**3 - 15 * u**4 + 6 * u**5;
+  const dfQ   = u => 30 * u**2 - 60 * u**3 + 30 * u**4;
+  const d2fQ  = u => 60 * u - 180 * u**2 + 120 * u**3;
+  const intFQ = u => 2.5 * u**4 - 3 * u**5 + u**6;
+
+  const state = {
+    V: 10.89,
+    A: 0.743,
+    B: 0.854,
+    t: 0,
+    playing: false,
+    preset: '',
+    draggingGraph: false,
+    carClock: 0,
+    simClock: 0,
+    strapPhi: 0,
+    strapVel: 0,
+    sickDismissed: false,
+    sickBlend: 0
+  };
+
+  const graphGeom = { padL: 46, padR: 16, padT: 26, padB: 28, pw: 300, tMax: 120 };
+
+  function computeModel() {
+    const V = state.V, A = state.A, B = state.B;
+    const ta = 1.875 * V / A;
+    const tb = 1.875 * V / B;
+    const tc = D / V - 0.5 * (ta + tb);
+    const possible = tc >= 0;
+    const T = possible ? (ta + tc + tb) : NaN;
+    const peakJerk = (10 / Math.sqrt(3)) * V / (Math.min(ta, tb) ** 2);
+    const ekKwh = (0.5 * M * V * V) / 3.6e6;
+    const erMin = R_MIN * ekKwh;
+    const erMax = R_MAX * ekKwh;
+    return { V, A, B, ta, tb, tc, T, possible, peakJerk, erMin, erMax };
+  }
+
+  function evalAt(m, t) {
+    if (!m.possible || t <= 0) {
+      return { x: 0, v: 0, a: 0, j: 0, phase: 'Ready' };
+    }
+    if (t >= m.T) {
+      return { x: D, v: 0, a: 0, j: 0, phase: 'Arrived' };
+    }
+    if (t <= m.ta) {
+      const u = t / m.ta;
+      return {
+        x: m.V * m.ta * intFQ(u),
+        v: m.V * fQ(u),
+        a: (m.V / m.ta) * dfQ(u),
+        j: (m.V / (m.ta * m.ta)) * d2fQ(u),
+        phase: 'Acceleration'
+      };
+    }
+    if (t <= m.ta + m.tc) {
+      return {
+        x: 0.5 * m.V * m.ta + m.V * (t - m.ta),
+        v: m.V,
+        a: 0,
+        j: 0,
+        phase: 'Cruising'
+      };
+    }
+    const u = (t - m.ta - m.tc) / m.tb;
+    return {
+      x: 0.5 * m.V * m.ta + m.V * m.tc + m.V * m.tb * (u - intFQ(u)),
+      v: m.V * (1 - fQ(u)),
+      a: -(m.V / m.tb) * dfQ(u),
+      j: -(m.V / (m.tb * m.tb)) * d2fQ(u),
+      phase: 'Braking'
+    };
+  }
+
+  function prepCanvas(cv) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.max(100, cv.clientWidth);
+    const h = Math.max(60, cv.clientHeight);
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
+      cv.width = Math.round(w * dpr);
+      cv.height = Math.round(h * dpr);
+    }
+    const ctx = cv.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { ctx, w, h };
+  }
+
+  // =========================================================================
+  // 1. REALISTIC LAYERED ADDIS ABABA ENVIRONMENT + AALRT TRAIN
+  // =========================================================================
+
+  // Far atmospheric layer (smaller, hazy, pale blue-gray depth silhouettes)
+  const FAR_BLDGS = [
+    { u: 0.00, w: 0.040, h: 0.44, shape: 'flat',   col: '#9bb4cd' },
+    { u: 0.05, w: 0.032, h: 0.62, shape: 'step',   col: '#92acc7' },
+    { u: 0.10, w: 0.045, h: 0.50, shape: 'flat',   col: '#a1b8cf' },
+    { u: 0.16, w: 0.036, h: 0.78, shape: 'curved', col: '#8aa7c4' },
+    { u: 0.22, w: 0.048, h: 0.54, shape: 'flat',   col: '#9db5cd' },
+    { u: 0.30, w: 0.038, h: 0.72, shape: 'tower',  col: '#8ca8c5' },
+    { u: 0.37, w: 0.052, h: 0.58, shape: 'step',   col: '#9ab3cb' },
+    { u: 0.46, w: 0.042, h: 0.80, shape: 'curved', col: '#88a4c2' },
+    { u: 0.54, w: 0.046, h: 0.60, shape: 'flat',   col: '#9cb4cc' },
+    { u: 0.62, w: 0.036, h: 0.86, shape: 'tower',  col: '#85a2c0' },
+    { u: 0.69, w: 0.050, h: 0.55, shape: 'flat',   col: '#9db5cd' },
+    { u: 0.77, w: 0.042, h: 0.74, shape: 'step',   col: '#8eaac7' },
+    { u: 0.84, w: 0.048, h: 0.64, shape: 'curved', col: '#95b0ca' },
+    { u: 0.92, w: 0.045, h: 0.52, shape: 'flat',   col: '#9fb7cf' }
+  ];
+
+  // Midground realistic Addis Ababa buildings (curved blue glass towers, ochre offices, construction sites!)
+  const MID_BLDGS = [
+    { u: 0.01, w: 0.068, h: 0.56, kind: 'office', col: '#cbb89f', sh: '#9a866d', win: '#3d5066', floors: 6 },
+    { u: 0.09, w: 0.056, h: 0.80, kind: 'glass',  col: '#2d5c84', sh: '#1b3d5c', win: '#88c0e8', shape: 'curved', floors: 9 },
+    { u: 0.16, w: 0.062, h: 0.66, kind: 'constr', col: '#7d7a74', sh: '#4a4844', floors: 7, crane: { col: '#d99a1e', dir: 1, h: 0.30 } },
+    { u: 0.24, w: 0.072, h: 0.48, kind: 'plaza',  col: '#d9d1c4', sh: '#a89f91', win: '#425264', floors: 5 },
+    { u: 0.33, w: 0.054, h: 0.86, kind: 'glass',  col: '#235175', sh: '#15344d', win: '#7bb5df', shape: 'step', floors: 10 },
+    { u: 0.40, w: 0.066, h: 0.60, kind: 'office', col: '#d4a373', sh: '#a3754a', win: '#384859', floors: 6 },
+    { u: 0.49, w: 0.058, h: 0.92, kind: 'glass',  col: '#265c7e', sh: '#173c54', win: '#92c9ec', shape: 'curved', floors: 11 },
+    { u: 0.57, w: 0.074, h: 0.72, kind: 'constr', col: '#706d68', sh: '#413f3c', floors: 8, mesh: true, crane: { col: '#2b8a6e', dir: -1, h: 0.26 } },
+    { u: 0.67, w: 0.068, h: 0.54, kind: 'plaza',  col: '#d7cfc2', sh: '#a89f90', win: '#415366', floors: 5 },
+    { u: 0.76, w: 0.058, h: 0.82, kind: 'glass',  col: '#316085', sh: '#1e405c', win: '#87bfe6', shape: 'taper', floors: 9 },
+    { u: 0.84, w: 0.072, h: 0.62, kind: 'office', col: '#c7b59e', sh: '#94836c', win: '#3a4c5e', floors: 6 },
+    { u: 0.93, w: 0.068, h: 0.70, kind: 'plaza',  col: '#dfd9cf', sh: '#b0a99d', win: '#374759', floors: 7 }
+  ];
+
+  // Near detailed Addis commercial facades right behind the retaining wall (sharpest details & shadows)
+  const NEAR_BLDGS = [
+    { u: 0.03, w: 0.082, h: 0.34, col: '#d4a06d', sh: '#9e6f42', win: '#2d3e50', cols: 5, rows: 3 },
+    { u: 0.29, w: 0.088, h: 0.30, col: '#e2dcd2', sh: '#b3aba0', win: '#334659', cols: 6, rows: 3 },
+    { u: 0.65, w: 0.085, h: 0.35, col: '#c9b69c', sh: '#948168', win: '#2b3c4d', cols: 5, rows: 3 },
+    { u: 0.89, w: 0.095, h: 0.38, col: '#e7e3dc', sh: '#b5afa6', win: '#2a394a', cols: 6, rows: 4 }
+  ];
+
+  const GRAVEL = (() => {
+    let s = 91;
+    const rnd = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
+    const pts = [];
+    for (let i = 0; i < 340; i++) {
+      pts.push({
+        u: rnd(), v: rnd(), r: 1.0 + rnd() * 1.6,
+        c: rnd() > 0.5 ? '#8f7257' : (rnd() > 0.5 ? '#c7ab8d' : '#6e5641')
+      });
+    }
+    return pts;
+  })();
+
+  const CARS = [
+    { u0: 0.08, spd: 0.018, col: '#e2e8f0', roof: '#2563eb', type: 'van' },
+    { u0: 0.34, spd: 0.024, col: '#cbd5e1', roof: '#94a3b8', type: 'car' },
+    { u0: 0.61, spd: 0.015, col: '#eab308', roof: '#dc2626', type: 'bus' },
+    { u0: 0.82, spd: 0.022, col: '#3b82f6', roof: '#1d4ed8', type: 'car' },
+    { u0: 0.22, spd: -0.020, col: '#f1f5f9', roof: '#0284c7', type: 'van' },
+    { u0: 0.74, spd: -0.025, col: '#94a3b8', roof: '#475569', type: 'car' }
+  ];
+
+  function drawTowerCrane(ctx, x, baseY, topY, dir, color) {
+    const mastW = 4.5;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.3;
+    // Lattice vertical mast
+    ctx.strokeRect(x - mastW / 2, topY, mastW, baseY - topY);
+    ctx.beginPath();
+    for (let y = topY; y < baseY - 4; y += 6) {
+      ctx.moveTo(x - mastW / 2, y);
+      ctx.lineTo(x + mastW / 2, y + 6);
+    }
+    ctx.stroke();
+
+    // Operator cab
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(x + dir * 2, topY + 6, dir * 5, 5);
+
+    // Top A-frame apex
+    const apexY = topY - 9;
+    ctx.beginPath();
+    ctx.moveTo(x - mastW / 2, topY); ctx.lineTo(x, apexY); ctx.lineTo(x + mastW / 2, topY);
+    ctx.stroke();
+
+    // Horizontal lattice jib + counterweight rear arm
+    const jibLen = 48 * dir;
+    const backLen = -18 * dir;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(x + backLen, topY + 2); ctx.lineTo(x + jibLen, topY + 2);
+    ctx.moveTo(x + backLen, topY + 5); ctx.lineTo(x + jibLen, topY + 4);
+    ctx.stroke();
+
+    // Support stay cables from apex
+    ctx.strokeStyle = 'rgba(71, 85, 105, 0.7)'; ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.moveTo(x, apexY); ctx.lineTo(x + jibLen * 0.75, topY + 2);
+    ctx.moveTo(x, apexY); ctx.lineTo(x + backLen * 0.85, topY + 2);
+    ctx.stroke();
+
+    // Concrete counterweight block
+    ctx.fillStyle = '#64748b';
+    ctx.fillRect(x + backLen - (dir > 0 ? 0 : 7), topY + 1, 7, 5);
+
+    // Hanging hoist cable & hook
+    const hookX = x + jibLen * 0.65;
+    ctx.strokeStyle = '#334155'; ctx.lineWidth = 0.8;
+    ctx.beginPath(); ctx.moveTo(hookX, topY + 4); ctx.lineTo(hookX, topY + 20); ctx.stroke();
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillRect(hookX - 1.5, topY + 19, 3, 2.5);
+  }
+
+  function drawDetailedAddisCity(ctx, w, h, skylineY) {
+    const maxH = skylineY * 0.86;
+
+    // Layer 0: Distant Entoto Mountain Ridge (hazy Ethiopian highlands)
+    ctx.fillStyle = '#9bb6d2';
+    ctx.beginPath();
+    ctx.moveTo(0, skylineY);
+    ctx.quadraticCurveTo(w * 0.14, skylineY - maxH * 0.42, w * 0.30, skylineY - maxH * 0.22);
+    ctx.quadraticCurveTo(w * 0.50, skylineY - maxH * 0.48, w * 0.72, skylineY - maxH * 0.25);
+    ctx.quadraticCurveTo(w * 0.88, skylineY - maxH * 0.40, w, skylineY - maxH * 0.18);
+    ctx.lineTo(w, skylineY);
+    ctx.closePath();
+    ctx.fill();
+
+    // Layer 1: Far Atmospheric Skyline (smaller, lighter, subtle faded windows)
+    for (const b of FAR_BLDGS) {
+      const bx = b.u * w, bw = b.w * w, bh = b.h * maxH * 0.86;
+      const top = skylineY - bh;
+      ctx.fillStyle = b.col;
+      if (b.shape === 'curved') {
+        ctx.beginPath();
+        ctx.moveTo(bx, skylineY);
+        ctx.lineTo(bx, top + 8);
+        ctx.quadraticCurveTo(bx + bw * 0.5, top - 6, bx + bw, top + 8);
+        ctx.lineTo(bx + bw, skylineY);
+        ctx.closePath(); ctx.fill();
+      } else if (b.shape === 'step') {
+        ctx.fillRect(bx, top + 7, bw, bh - 7);
+        ctx.fillRect(bx + bw * 0.18, top, bw * 0.64, 8);
+      } else {
+        ctx.fillRect(bx, top, bw, bh);
+      }
+      // Faint atmospheric right-side shadow & soft window lines
+      ctx.fillStyle = 'rgba(55, 80, 110, 0.14)';
+      ctx.fillRect(bx + bw * 0.74, top + (b.shape === 'flat' ? 0 : 7), bw * 0.26, bh);
+      ctx.fillStyle = 'rgba(235, 245, 255, 0.18)';
+      for (let wy = top + 9; wy < skylineY - 4; wy += 6) {
+        ctx.fillRect(bx + 3, wy, bw * 0.68, 2);
+      }
+    }
+
+    // Subtle atmospheric haze veil separating far skyline from midground!
+    const haze = ctx.createLinearGradient(0, skylineY - maxH, 0, skylineY);
+    haze.addColorStop(0, 'rgba(203, 228, 248, 0.04)');
+    haze.addColorStop(1, 'rgba(203, 228, 248, 0.36)');
+    ctx.fillStyle = haze;
+    ctx.fillRect(0, skylineY - maxH, w, maxH);
+
+    // Layer 2: Midground Addis Ababa Buildings (richer color, cast shadows, glass reflections & cranes!)
+    for (const b of MID_BLDGS) {
+      const bx = b.u * w, bw = b.w * w, bh = b.h * maxH;
+      const top = skylineY - bh;
+      const sideW = Math.max(5, bw * 0.22);
+      const frontW = bw - sideW;
+
+      if (b.kind === 'constr') {
+        // Building under construction: exposed dark interior bays + concrete slabs & columns!
+        ctx.fillStyle = '#2d3138'; // Hollow shadow inside concrete skeleton
+        ctx.fillRect(bx, top, bw, bh);
+        // Side shaded structural face
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.42)';
+        ctx.fillRect(bx + frontW, top, sideW, bh);
+
+        const flH = bh / b.floors;
+        // Concrete floor slabs
+        for (let f = 0; f <= b.floors; f++) {
+          const fy = top + f * flH;
+          ctx.fillStyle = b.col;
+          ctx.fillRect(bx - 1, fy, frontW + 1, 2.6);
+          ctx.fillStyle = b.sh;
+          ctx.fillRect(bx + frontW, fy, sideW + 1, 2.6);
+        }
+        // Vertical concrete structural columns
+        const cols = 4;
+        for (let c = 0; c <= cols; c++) {
+          const cx = bx + (frontW * c) / cols;
+          ctx.fillStyle = b.col;
+          ctx.fillRect(cx - 1.2, top, 2.4, bh);
+        }
+        ctx.fillStyle = b.sh;
+        ctx.fillRect(bx + bw - 2, top, 2.2, bh);
+
+        // Optional green construction safety netting on upper floors
+        if (b.mesh) {
+          ctx.fillStyle = 'rgba(34, 150, 100, 0.28)';
+          ctx.fillRect(bx + 2, top + flH, frontW - 4, flH * 2.5);
+        }
+        // Detailed Lattice Tower Crane rising above construction site!
+        if (b.crane) {
+          drawTowerCrane(ctx, bx + frontW * 0.65, top + flH * 2, top - maxH * b.crane.h, b.crane.dir, b.crane.col);
+        }
+        continue;
+      }
+
+      if (b.kind === 'glass') {
+        // Modern Addis Ababa blue-glass high-rise with curved/stepped roof & specular reflections
+        ctx.save();
+        ctx.beginPath();
+        if (b.shape === 'curved') {
+          ctx.moveTo(bx, skylineY);
+          ctx.lineTo(bx, top + 11);
+          ctx.quadraticCurveTo(bx + bw * 0.45, top - 6, bx + bw, top + 11);
+          ctx.lineTo(bx + bw, skylineY);
+        } else if (b.shape === 'taper') {
+          ctx.moveTo(bx, skylineY);
+          ctx.lineTo(bx + bw * 0.10, top);
+          ctx.lineTo(bx + bw * 0.90, top);
+          ctx.lineTo(bx + bw, skylineY);
+        } else {
+          ctx.moveTo(bx, skylineY);
+          ctx.lineTo(bx, top + 8);
+          ctx.lineTo(bx + bw * 0.14, top + 8);
+          ctx.lineTo(bx + bw * 0.14, top);
+          ctx.lineTo(bx + bw * 0.86, top);
+          ctx.lineTo(bx + bw * 0.86, top + 8);
+          ctx.lineTo(bx + bw, top + 8);
+          ctx.lineTo(bx + bw, skylineY);
+        }
+        ctx.closePath();
+        const gg = ctx.createLinearGradient(bx, top, bx + bw, skylineY);
+        gg.addColorStop(0, '#4482b3');
+        gg.addColorStop(0.55, b.col);
+        gg.addColorStop(1, b.sh);
+        ctx.fillStyle = gg;
+        ctx.fill();
+        ctx.clip();
+
+        // Sunlit right-hand shadow face
+        ctx.fillStyle = 'rgba(10, 25, 45, 0.34)';
+        ctx.fillRect(bx + frontW, top - 6, sideW + 2, bh + 10);
+
+        // Diagonal glossy glass sky reflection streaks
+        ctx.fillStyle = 'rgba(219, 241, 255, 0.24)';
+        ctx.beginPath();
+        ctx.moveTo(bx + bw * 0.12, top - 6);
+        ctx.lineTo(bx + bw * 0.36, top - 6);
+        ctx.lineTo(bx - bw * 0.10, skylineY);
+        ctx.lineTo(bx - bw * 0.34, skylineY);
+        ctx.closePath(); ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(bx + bw * 0.48, top - 6);
+        ctx.lineTo(bx + bw * 0.57, top - 6);
+        ctx.lineTo(bx + bw * 0.12, skylineY);
+        ctx.lineTo(bx + bw * 0.03, skylineY);
+        ctx.closePath(); ctx.fill();
+
+        // Curtain-wall window rows & vertical mullions
+        const flH = bh / b.floors;
+        ctx.fillStyle = 'rgba(186, 230, 253, 0.28)';
+        for (let f = 1; f < b.floors; f++) {
+          ctx.fillRect(bx, top + f * flH, frontW, 1.2);
+        }
+        ctx.strokeStyle = 'rgba(15, 35, 58, 0.38)'; ctx.lineWidth = 0.8;
+        for (let mx = bx + 6; mx < bx + bw; mx += 7) {
+          ctx.beginPath(); ctx.moveTo(mx, top - 4); ctx.lineTo(mx, skylineY); ctx.stroke();
+        }
+        ctx.restore();
+        continue;
+      }
+
+      // Warm Ethiopian Ochre / Cream Commercial Office & Plaza Blocks
+      ctx.fillStyle = b.col;
+      ctx.fillRect(bx, top, frontW, bh);
+      ctx.fillStyle = b.sh;
+      ctx.fillRect(bx + frontW, top, sideW, bh);
+      // Roof parapet cornice + rooftop water tank / AC box
+      ctx.fillStyle = '#f1ece4';
+      ctx.fillRect(bx - 1, top, frontW + 1, 2.5);
+      ctx.fillStyle = b.sh;
+      ctx.fillRect(bx + frontW * 0.22, top - 4.5, frontW * 0.26, 4.5);
+
+      // Detailed rows of recessed windows with light reflections & side-face windows
+      const flH = (bh - 6) / b.floors;
+      const winCols = Math.max(3, Math.floor(frontW / 9));
+      const pad = 3, gap = 2.5;
+      const ww = (frontW - pad * 2 - gap * (winCols - 1)) / winCols;
+      const wh = Math.max(3, flH * 0.56);
+      for (let f = 0; f < b.floors; f++) {
+        const wy = top + 4.5 + f * flH;
+        for (let c = 0; c < winCols; c++) {
+          const wx = bx + pad + c * (ww + gap);
+          ctx.fillStyle = b.win;
+          ctx.fillRect(wx, wy, ww, wh);
+          // Crisp sky highlight on upper-left of pane
+          ctx.fillStyle = 'rgba(191, 226, 255, 0.28)';
+          ctx.fillRect(wx, wy, ww * 0.45, wh * 0.45);
+        }
+        // Shaded side-face window strip
+        if (sideW > 6) {
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.45)';
+          ctx.fillRect(bx + frontW + 2.5, wy, sideW - 5, wh);
+        }
+      }
+    }
+
+    // Layer 3: Near Detailed Commercial Facades (crispest architectural columns, awnings & deep shadows)
+    for (const b of NEAR_BLDGS) {
+      const bx = b.u * w, bw = b.w * w, bh = b.h * maxH;
+      const top = skylineY - bh;
+      const sideW = Math.max(8, bw * 0.18);
+      const frontW = bw - sideW;
+
+      // Cast shadow onto adjacent background
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.20)';
+      ctx.fillRect(bx + bw, top + 5, 7, bh - 5);
+
+      ctx.fillStyle = b.col;
+      ctx.fillRect(bx, top, frontW, bh);
+      ctx.fillStyle = b.sh;
+      ctx.fillRect(bx + frontW, top, sideW, bh);
+      ctx.fillStyle = '#f8f5f0';
+      ctx.fillRect(bx - 1, top, frontW + 2, 3);
+
+      // Architectural pilaster ribs + crisp window bays
+      const rowH = (bh - 7) / b.rows;
+      const colW = (frontW - 8) / b.cols;
+      for (let r = 0; r < b.rows; r++) {
+        const wy = top + 5 + r * rowH;
+        for (let c = 0; c < b.cols; c++) {
+          const wx = bx + 4 + c * colW + 1.5;
+          const ww = colW - 3;
+          const wh = rowH * 0.62;
+          ctx.fillStyle = b.win;
+          ctx.fillRect(wx, wy, ww, wh);
+          ctx.fillStyle = 'rgba(205, 235, 255, 0.32)';
+          ctx.fillRect(wx + 0.5, wy + 0.5, ww * 0.42, wh * 0.45);
+          // Window sill shadow
+          ctx.fillStyle = 'rgba(255,255,255,0.45)';
+          ctx.fillRect(wx, wy + wh, ww, 1.2);
+        }
+      }
+    }
+
+    // Touch of lush Addis eucalyptus greenery tucked behind the retaining wall
+    ctx.fillStyle = '#2f5c3a';
+    [0.14, 0.46, 0.74, 0.87].forEach(u => {
+      const tx = w * u;
+      ctx.beginPath();
+      ctx.arc(tx, skylineY - 2, 11, Math.PI, Math.PI * 2);
+      ctx.arc(tx + 10, skylineY - 1, 9, Math.PI, Math.PI * 2);
+      ctx.fill();
+    });
+  }
+
+  // Authentic AALRT Train (preserved from v2/v3)
+  function drawDetailedAALRTTrain(ctx, cx, railY, wireY, st, tLen, tH) {
+    const left = cx - tLen / 2, right = cx + tLen / 2;
+    const top = railY - tH - 9, bot = railY - 9;
+
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.38)';
+    ctx.beginPath(); ctx.ellipse(cx, railY + 3, tLen * 0.50, 5.5, 0, 0, Math.PI * 2); ctx.fill();
+
+    const eqH = Math.max(6, tH * 0.13);
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(left + tLen * 0.14, top - eqH, tLen * 0.17, eqH + 1);
+    ctx.fillRect(left + tLen * 0.40, top - eqH + 1, tLen * 0.19, eqH);
+    ctx.fillRect(left + tLen * 0.67, top - eqH, tLen * 0.17, eqH + 1);
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(left + tLen * 0.15, top - eqH, tLen * 0.15, 2.2);
+    ctx.fillRect(left + tLen * 0.41, top - eqH + 1, tLen * 0.17, 2.2);
+    ctx.fillRect(left + tLen * 0.68, top - eqH, tLen * 0.15, 2.2);
+
+    const pBaseX = left + tLen * 0.35, pBaseY = top - 2;
+    const pHeadY = Math.min(pBaseY - 12, wireY + 1), pMidY = (pBaseY + pHeadY) * 0.5;
+    ctx.fillStyle = '#334155'; ctx.fillRect(pBaseX - 8, pBaseY - 3, 16, 4);
+    ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.moveTo(pBaseX - 4, pBaseY - 2); ctx.lineTo(pBaseX - 15, pMidY); ctx.lineTo(pBaseX + 2, pHeadY + 1);
+    ctx.moveTo(pBaseX + 4, pBaseY - 2); ctx.lineTo(pBaseX - 9, pMidY);
+    ctx.stroke();
+    ctx.strokeStyle = st.phase === 'Braking' ? '#22c55e' : '#e2e8f0'; ctx.lineWidth = 2.8;
+    ctx.beginPath(); ctx.moveTo(pBaseX - 9, pHeadY + 1); ctx.lineTo(pBaseX + 13, pHeadY + 1); ctx.stroke();
+
+    const wheelR = Math.max(4.6, tH * 0.115), wheelY = railY - wheelR + 0.5;
+    const bogieCenters = [left + tLen * 0.19, cx, right - tLen * 0.19];
+    const rot = st.x / 0.33;
+
+    for (const bx of bogieCenters) {
+      ctx.fillStyle = '#1e293b';
+      ctx.beginPath(); ctx.roundRect(bx - wheelR * 3.1, bot - 3, wheelR * 6.2, wheelR * 1.4, 2); ctx.fill();
+      ctx.fillStyle = '#f59e0b'; ctx.fillRect(bx - 2.5, bot - 2, 5, 4);
+      [-wheelR * 1.75, wheelR * 1.75].forEach(dx => {
+        const wx = bx + dx;
+        ctx.fillStyle = '#94a3b8';
+        ctx.beginPath(); ctx.arc(wx, wheelY, wheelR, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1.4; ctx.stroke();
+        ctx.fillStyle = '#475569';
+        ctx.beginPath(); ctx.arc(wx, wheelY, wheelR * 0.45, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(wx - Math.cos(rot) * (wheelR - 1.2), wheelY - Math.sin(rot) * (wheelR - 1.2));
+        ctx.lineTo(wx + Math.cos(rot) * (wheelR - 1.2), wheelY + Math.sin(rot) * (wheelR - 1.2));
+        ctx.stroke();
+      });
+    }
+
+    const nose = Math.max(14, tLen * 0.082);
+    const traceBody = () => {
+      ctx.beginPath();
+      ctx.moveTo(left + nose * 0.85, top);
+      ctx.lineTo(right - nose * 0.85, top);
+      ctx.bezierCurveTo(right - nose * 0.15, top, right + 2, top + tH * 0.25, right + 2, top + tH * 0.68);
+      ctx.quadraticCurveTo(right + 1, bot, right - nose * 0.45, bot);
+      ctx.lineTo(left + nose * 0.45, bot);
+      ctx.quadraticCurveTo(left - 1, bot, left - 2, top + tH * 0.68);
+      ctx.bezierCurveTo(left - 2, top + tH * 0.25, left + nose * 0.15, top, left + nose * 0.85, top);
+      ctx.closePath();
+    };
+
+    ctx.save();
+    traceBody();
+    const bodyGrad = ctx.createLinearGradient(0, top, 0, bot);
+    bodyGrad.addColorStop(0, '#ffffff'); bodyGrad.addColorStop(0.75, '#f1f5f9'); bodyGrad.addColorStop(1, '#dce4ee');
+    ctx.fillStyle = bodyGrad; ctx.fill();
+    ctx.clip();
+
+    const roofBandH = Math.max(6, tH * 0.135);
+    ctx.fillStyle = '#0f934c'; ctx.fillRect(left - 4, top, tLen + 8, roofBandH);
+    ctx.fillStyle = '#334155';
+    for (let vx = left + nose + 6; vx < right - nose - 6; vx += 11) ctx.fillRect(vx, top + roofBandH + 2.5, 5, 1.8);
+
+    ctx.fillStyle = '#0f934c';
+    ctx.beginPath();
+    ctx.moveTo(left - 4, bot - tH * 0.22);
+    ctx.bezierCurveTo(left + tLen * 0.12, bot - tH * 0.08, left + tLen * 0.22, bot - tH * 0.28, left + tLen * 0.34, bot - tH * 0.26);
+    ctx.lineTo(right - tLen * 0.34, bot - tH * 0.26);
+    ctx.bezierCurveTo(right - tLen * 0.22, bot - tH * 0.28, right - tLen * 0.12, bot - tH * 0.08, right + 4, bot - tH * 0.24);
+    ctx.lineTo(right + 4, bot + 2); ctx.lineTo(left - 4, bot + 2); ctx.closePath(); ctx.fill();
+
+    ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 2.0;
+    ctx.beginPath(); ctx.moveTo(left, bot - 4.5); ctx.lineTo(right, bot - 4.5); ctx.stroke();
+
+    const drawEndMask = isFront => {
+      const mW = nose * 1.15, mx = isFront ? right - mW : left;
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      if (isFront) {
+        ctx.moveTo(mx + 2, top + roofBandH + 1); ctx.lineTo(right + 3, top + roofBandH + 1);
+        ctx.lineTo(right + 3, bot - tH * 0.23); ctx.lineTo(mx - 1, bot - tH * 0.23);
+      } else {
+        ctx.moveTo(left - 3, top + roofBandH + 1); ctx.lineTo(mx + mW - 2, top + roofBandH + 1);
+        ctx.lineTo(mx + mW + 1, bot - tH * 0.23); ctx.lineTo(left - 3, bot - tH * 0.23);
+      }
+      ctx.closePath(); ctx.fill();
+
+      ctx.fillStyle = 'rgba(186, 230, 253, 0.22)';
+      ctx.beginPath();
+      if (isFront) {
+        ctx.moveTo(mx + 5, top + roofBandH + 3); ctx.lineTo(mx + 12, top + roofBandH + 3);
+        ctx.lineTo(mx + 7, bot - tH * 0.26); ctx.lineTo(mx + 1, bot - tH * 0.26);
+      } else {
+        ctx.moveTo(mx + 4, top + roofBandH + 3); ctx.lineTo(mx + 10, top + roofBandH + 3);
+        ctx.lineTo(mx + 14, bot - tH * 0.26); ctx.lineTo(mx + 8, bot - tH * 0.26);
+      }
+      ctx.closePath(); ctx.fill();
+
+      ctx.strokeStyle = '#0f934c'; ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      if (isFront) { ctx.moveTo(mx - 1, bot - tH * 0.22); ctx.lineTo(mx + 2, top + roofBandH + 1); }
+      else { ctx.moveTo(mx + mW + 1, bot - tH * 0.22); ctx.lineTo(mx + mW - 2, top + roofBandH + 1); }
+      ctx.stroke();
+    };
+    drawEndMask(true); drawEndMask(false);
+
+    const winTop = top + roofBandH + 6, winH = tH * 0.44, doorBot = bot - 3;
+    const joint1 = left + tLen * 0.345, joint2 = left + tLen * 0.655;
+    [joint1, joint2].forEach(jx => {
+      ctx.fillStyle = '#334155'; ctx.fillRect(jx - 3.5, top + 1, 7, tH);
+      ctx.fillStyle = '#94a3b8'; ctx.fillRect(jx - 1, top + 1, 2, tH);
+    });
+
+    const drawWin = (x, w) => {
+      ctx.fillStyle = '#182436';
+      ctx.beginPath(); ctx.roundRect(x, winTop, w, winH, 2); ctx.fill();
+      ctx.fillStyle = 'rgba(148, 197, 255, 0.16)';
+      ctx.fillRect(x + 2, winTop + 2, w * 0.38, winH * 0.42);
+    };
+    const drawDoor = (x, w) => {
+      ctx.fillStyle = '#111a28'; ctx.fillRect(x, winTop - 1, w, doorBot - winTop + 1);
+      ctx.fillStyle = '#1f2e45'; ctx.fillRect(x + 2, winTop + 1, w - 4, winH * 0.92);
+      ctx.strokeStyle = '#64748b'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(x + w / 2, winTop); ctx.lineTo(x + w / 2, doorBot); ctx.stroke();
+      ctx.fillStyle = '#facc15'; ctx.fillRect(x + w / 2 - 2.2, winTop + winH * 0.45, 4.4, 3.2);
+    };
+
+    const m1L = left + nose * 1.24, m1W = joint1 - 5 - m1L;
+    drawWin(m1L, m1W * 0.44); drawDoor(m1L + m1W * 0.49, m1W * 0.25); drawWin(m1L + m1W * 0.78, m1W * 0.21);
+    const m2L = joint1 + 5.5, m2W = joint2 - 5.5 - m2L;
+    drawWin(m2L, m2W * 0.30); drawDoor(m2L + m2W * 0.35, m2W * 0.30); drawWin(m2L + m2W * 0.70, m2W * 0.30);
+    const m3L = joint2 + 5, m3W = (right - nose * 1.24) - m3L;
+    drawWin(m3L, m3W * 0.21); drawDoor(m3L + m3W * 0.26, m3W * 0.25); drawWin(m3L + m3W * 0.56, m3W * 0.44);
+
+    const embX = m3L + m3W * 0.80, embY = winTop + winH + (bot - (winTop + winH)) * 0.44, embR = Math.max(4.2, tH * 0.088);
+    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(embX, embY, embR + 1, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#0f934c'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(embX, embY, embR, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#eab308'; ctx.beginPath(); ctx.arc(embX, embY, embR * 0.45, 0, Math.PI * 2); ctx.fill();
+
+    ctx.fillStyle = '#fef9c3'; ctx.beginPath(); ctx.roundRect(right - 8, bot - tH * 0.31, 9, 5, 2); ctx.fill();
+    ctx.fillStyle = st.phase === 'Braking' ? '#ff2a2a' : '#b91c1c'; ctx.beginPath(); ctx.roundRect(left - 1, bot - tH * 0.31, 7, 5, 2); ctx.fill();
+    ctx.restore();
+
+    ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1.3;
+    traceBody(); ctx.stroke();
+
+    if (st.v > 0.1) {
+      const beam = ctx.createLinearGradient(right + 1, bot - tH * 0.28, right + 46, bot - tH * 0.28);
+      beam.addColorStop(0, 'rgba(254, 249, 195, 0.58)'); beam.addColorStop(1, 'rgba(254, 249, 195, 0)');
+      ctx.fillStyle = beam;
+      ctx.beginPath();
+      ctx.moveTo(right + 1, bot - tH * 0.32); ctx.lineTo(right + 46, bot - tH * 0.44);
+      ctx.lineTo(right + 46, bot - tH * 0.10); ctx.lineTo(right + 1, bot - tH * 0.24);
+      ctx.closePath(); ctx.fill();
+    }
+
+    if (st.phase === 'Braking') {
+      ctx.fillStyle = 'rgba(10, 18, 32, 0.86)';
+      ctx.beginPath(); ctx.roundRect(cx - 56, top - eqH - 22, 112, 18, 5); ctx.fill();
+      ctx.strokeStyle = '#22c55e'; ctx.lineWidth = 1.3; ctx.stroke();
+      ctx.fillStyle = '#4ade80'; ctx.font = '700 10.5px ui-monospace, Menlo, monospace'; ctx.textAlign = 'center';
+      ctx.fillText('REGEN BRAKING', cx, top - eqH - 9.5);
+    }
+  }
+
+  function drawTrack(m, st) {
+    const { ctx, w, h } = prepCanvas($('cv-track'));
+    const skylineY   = h * 0.40;
+    const wallTopY   = h * 0.39;
+    const wallBotY   = h * 0.52;
+    const roadBotY   = h * 0.65;
+    const gravelTopY = h * 0.65;
+    const railY      = h * 0.84;
+    const wireY      = Math.max(16, railY - Math.min(92, h * 0.44));
+
+    // Bright Addis Ababa Highland Blue Sky + Soft Clouds
+    const sky = ctx.createLinearGradient(0, 0, 0, skylineY);
+    sky.addColorStop(0, '#296eb8');
+    sky.addColorStop(0.62, '#6eb2e6');
+    sky.addColorStop(1, '#cfe6f9');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, w, skylineY + 4);
+
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+    [[0.14, 0.11, 52], [0.47, 0.08, 66], [0.81, 0.12, 54]].forEach(([cu, cv, r]) => {
+      ctx.beginPath();
+      ctx.ellipse(w * cu, h * cv, r, r * 0.23, 0, 0, Math.PI * 2);
+      ctx.ellipse(w * cu + r * 0.44, h * cv + 2, r * 0.62, r * 0.17, 0, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // Multi-layered Realistic Addis Ababa Cityscape (Far -> Mid + Cranes -> Near)
+    drawDetailedAddisCity(ctx, w, h, skylineY);
+
+    // Concrete Retaining Side Wall with Vertical Panel Joints & Road Shadow
+    const wallG = ctx.createLinearGradient(0, wallTopY, 0, wallBotY);
+    wallG.addColorStop(0, '#d2c5b2');
+    wallG.addColorStop(0.75, '#b8a893');
+    wallG.addColorStop(1, '#9e8e79');
+    ctx.fillStyle = wallG;
+    ctx.fillRect(0, wallTopY, w, wallBotY - wallTopY);
+    ctx.fillStyle = '#e8dfd1';
+    ctx.fillRect(0, wallTopY, w, 3);
+    ctx.strokeStyle = 'rgba(95, 82, 66, 0.30)'; ctx.lineWidth = 1;
+    for (let wx = 18; wx < w; wx += 42) {
+      ctx.beginPath(); ctx.moveTo(wx, wallTopY + 3); ctx.lineTo(wx, wallBotY); ctx.stroke();
+    }
+
+    // Parallel Asphalt Road + Cast Shadow Along Wall Base + Moving Traffic
+    ctx.fillStyle = '#454e5a';
+    ctx.fillRect(0, wallBotY, w, roadBotY - wallBotY);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.22)';
+    ctx.fillRect(0, wallBotY, w, 4);
+    ctx.strokeStyle = 'rgba(241, 245, 249, 0.55)'; ctx.lineWidth = 1.3; ctx.setLineDash([12, 12]);
+    ctx.beginPath(); ctx.moveTo(0, (wallBotY + roadBotY) * 0.5); ctx.lineTo(w, (wallBotY + roadBotY) * 0.5); ctx.stroke();
+    ctx.setLineDash([]);
+
+    const roadMid = (wallBotY + roadBotY) * 0.5;
+    for (const c of CARS) {
+      const u = (((c.u0 + state.carClock * c.spd) % 1.16) + 1.16) % 1.16 - 0.08;
+      const cx = u * w, cy = c.spd > 0 ? roadMid + 4 : roadMid - 5;
+      const cw = c.type === 'bus' ? 30 : (c.type === 'van' ? 20 : 16);
+      const ch = c.type === 'bus' ? 10 : (c.type === 'van' ? 8 : 6);
+      ctx.fillStyle = 'rgba(15,23,42,0.3)'; ctx.fillRect(cx - cw / 2 + 1, cy + 1, cw, 3);
+      ctx.fillStyle = c.col; ctx.beginPath(); ctx.roundRect(cx - cw / 2, cy - ch, cw, ch, 2); ctx.fill();
+      ctx.fillStyle = c.roof; ctx.fillRect(cx - cw * 0.34, cy - ch - 2, cw * 0.68, 3);
+      ctx.fillStyle = '#1e293b'; ctx.fillRect(cx - cw * 0.36, cy - ch + 1.5, cw * 0.72, 2.5);
+    }
+
+    // Curb, Yellow Safety Rail & Gravel Ballast
+    ctx.fillStyle = '#cbd5e1'; ctx.fillRect(0, gravelTopY - 3, w, 5);
+    ctx.fillStyle = '#d9b543'; ctx.fillRect(0, gravelTopY - 9, w, 2);
+    ctx.fillStyle = '#94a3b8';
+    for (let rx = 8; rx < w; rx += 22) ctx.fillRect(rx, gravelTopY - 9, 1.8, 7);
+
+    const gravG = ctx.createLinearGradient(0, gravelTopY, 0, h);
+    gravG.addColorStop(0, '#a88c6f'); gravG.addColorStop(0.55, '#92765a'); gravG.addColorStop(1, '#6f5842');
+    ctx.fillStyle = gravG; ctx.fillRect(0, gravelTopY + 2, w, h - gravelTopY);
+    for (const g of GRAVEL) {
+      ctx.fillStyle = g.c; ctx.fillRect(g.u * w, gravelTopY + 3 + g.v * (h - gravelTopY - 4), g.r * 1.5, g.r);
+    }
+
+    ctx.fillStyle = '#bfb6a8';
+    for (let sx = 6; sx < w - 6; sx += 12) ctx.fillRect(sx, railY - 3, 5, 11);
+    ctx.fillStyle = '#64748b'; ctx.fillRect(0, railY - 4, w, 2.5);
+    ctx.fillStyle = '#e2e8f0'; ctx.fillRect(0, railY - 1, w, 3.2);
+    ctx.fillStyle = '#475569'; ctx.fillRect(0, railY + 2.2, w, 2);
+
+    // Electric Catenary Poles & Overhead Wires
+    const poleCount = 8;
+    ctx.strokeStyle = 'rgba(30, 41, 59, 0.55)'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(0, wireY); ctx.lineTo(w, wireY); ctx.stroke();
+    ctx.strokeStyle = 'rgba(30, 41, 59, 0.32)'; ctx.lineWidth = 0.9;
+    ctx.beginPath(); ctx.moveTo(0, wireY - 10); ctx.lineTo(w, wireY - 10); ctx.stroke();
+    for (let i = 0; i <= poleCount; i++) {
+      const px = 36 + ((w - 72) * i) / poleCount;
+      ctx.fillStyle = '#94a3b8'; ctx.fillRect(px - 2, wireY - 14, 4, (gravelTopY + 8) - (wireY - 14));
+      ctx.fillStyle = '#64748b'; ctx.fillRect(px - 2, wireY - 14, 1.5, (gravelTopY + 8) - (wireY - 14));
+      ctx.strokeStyle = '#64748b'; ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(px, wireY - 10); ctx.lineTo(px + 12, wireY - 10);
+      ctx.moveTo(px, wireY); ctx.lineTo(px + 12, wireY);
+      ctx.stroke();
+    }
+
+    const tLen = Math.min(300, Math.max(180, w * 0.21));
+    const tH   = Math.min(72, Math.max(46, h * 0.29));
+    const padX = Math.max(tLen * 0.54, 118);
+    const span = Math.max(120, w - padX * 2);
+    const mapX = xm => padX + (Math.min(D, Math.max(0, xm)) / D) * span;
+
+    const drawStationTag = (sx, label, isRight) => {
+      const bw = 114;
+      const bx = isRight ? Math.min(w - bw - 8, sx - bw * 0.5) : Math.max(8, sx - bw * 0.5);
+      const by = gravelTopY - 26;
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.90)';
+      ctx.beginPath(); ctx.roundRect(bx, by, bw, 20, 4); ctx.fill();
+      ctx.fillStyle = '#16a34a'; ctx.fillRect(bx, by + 17, bw, 3);
+      ctx.fillStyle = '#f8fafc'; ctx.font = '700 10.5px system-ui, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(label, bx + bw / 2, by + 13);
+    };
+    drawStationTag(mapX(0), 'ABO JUNCTION', false);
+    drawStationTag(mapX(D), 'SARIS (621.45 m)', true);
+
+    const barY = h - 15;
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.55)'; ctx.fillRect(padX, barY, span, 4);
+    ctx.fillStyle = '#38bdf8'; ctx.fillRect(padX, barY, Math.max(0, mapX(st.x) - padX), 4);
+    ctx.fillStyle = '#f8fafc'; ctx.font = '700 10px ui-monospace, Menlo, monospace'; ctx.textAlign = 'center';
+    [0, 200, 400, 621.45].forEach(dm => ctx.fillText(dm === D ? '621.45 m' : `${dm} m`, mapX(dm), h - 2));
+
+    drawDetailedAALRTTrain(ctx, mapX(st.x), railY, wireY, st, tLen, tH);
+  }
+
+  // =========================================================================
+  // 2. UPGRADED CARRIAGE INTERIOR: ACTIVITIES, OVERHEAD RINGS & MOTION SICKNESS
+  // =========================================================================
+  const FLOOR_SPECKS = (() => {
+    let s = 211;
+    const rnd = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
+    const arr = [];
+    for (let i = 0; i < 420; i++) {
+      arr.push({
+        u: rnd(), v: rnd(), r: 0.7 + rnd() * 1.1,
+        c: rnd() > 0.55 ? 'rgba(215,222,232,0.16)' : (rnd() > 0.5 ? 'rgba(148,163,184,0.18)' : 'rgba(15,23,42,0.22)')
+      });
+    }
+    return arr;
+  })();
+
+  function makeJointState(delay, gain, wnA, wnH, wnN, phase) {
+    return {
+      delay, gain, wnA, wnH, wnN, phase,
+      aEff: 0, jEff: 0,
+      ankle: 0, ankleV: 0,
+      kneeFlex: 0,
+      hip: 0, hipV: 0,
+      neck: 0, neckV: 0,
+      shake: 0,
+      ringPhi: 0, ringPhiV: 0
+    };
+  }
+
+  // Layout engineered so EVERY sitting & standing passenger has a clean unobstructed sightline!
+  // Far seated: 0.12 & 0.23 (talking pair), 0.47 (reading / sick when A>1.4), 0.69 (phone), 0.87 (window)
+  // Standing (each raises 1 arm above head height to grip a ring!): 0.34, 0.58, 0.78
+  // Near seated framing both edges: 0.06 (left), 0.94 (right)
+  const PAX = {
+    seatFar: [
+      {
+        // Talking Pair (Left) — Woman in plaid shirt speaking with companion
+        u: 0.12, scale: 0.87, activity: 'talkA', faceDir: 1,
+        skin: '#c48f6c', skinHi: '#dca988', skinSh: '#946245',
+        hair: '#2a1c15', hairHi: '#4d3528', hairStyle: 'shoulder',
+        shirt: '#e8eef5', shirtHi: '#ffffff', shirtSh: '#b8c5d4', pattern: 'plaid',
+        pants: '#3a577a', pantsHi: '#53739c', pantsSh: '#233852', shoe: '#e2e8f0',
+        dyn: makeJointState(0.08, 0.36, 9.0, 6.2, 7.2, 0.4)
+      },
+      {
+        // Talking Pair (Right) — Man in slate shirt nodding & gesturing in conversation
+        u: 0.235, scale: 0.89, activity: 'talkB', faceDir: -1, glasses: true,
+        skin: '#946042', skinHi: '#b07958', skinSh: '#6b4028',
+        hair: '#171515', hairHi: '#363230', hairStyle: 'short',
+        shirt: '#475569', shirtHi: '#64748b', shirtSh: '#2c3645', collar: '#cbd5e1',
+        pants: '#b7a994', pantsHi: '#cfc3b0', pantsSh: '#8a7c69', shoe: '#27272a',
+        dyn: makeJointState(0.14, 0.39, 8.8, 5.9, 6.9, 1.7)
+      },
+      {
+        // Center Seated Passenger — Reads a book normally; looks sick w/ bag when Peak accel A > 1.4!
+        u: 0.47, scale: 0.90, activity: 'read', canGetSick: true, faceDir: 1,
+        skin: '#b88260', skinHi: '#d19d7b', skinSh: '#8a5a3d',
+        hair: '#1b1817', hairHi: '#3d3735', hairStyle: 'wavy',
+        shirt: '#2e6b5e', shirtHi: '#408c7c', shirtSh: '#1d473e', collar: '#d9f2ec',
+        pants: '#28364a', pantsHi: '#3d516e', pantsSh: '#18212e', shoe: '#334155',
+        dyn: makeJointState(0.11, 0.42, 9.0, 6.0, 6.8, 2.5)
+      },
+      {
+        // Seated Passenger — Looking at smartphone with gentle thumb scroll
+        u: 0.695, scale: 0.87, activity: 'phone', faceDir: -1,
+        skin: '#72442c', skinHi: '#8f5b3f', skinSh: '#4d2b19',
+        hair: '#141212', hairHi: '#332e2c', hairStyle: 'bun',
+        shirt: '#6b4c8c', shirtHi: '#8b6aaf', shirtSh: '#493163', cardigan: true,
+        pants: '#253142', pantsHi: '#3b4c63', pantsSh: '#161e2b', shoe: '#e2e8f0',
+        dyn: makeJointState(0.15, 0.37, 9.2, 6.4, 7.0, 3.4)
+      },
+      {
+        // Seated Passenger — Turned slightly toward window watching Addis Ababa go by
+        u: 0.87, scale: 0.87, activity: 'window', faceDir: 1,
+        skin: '#865336', skinHi: '#a36b4b', skinSh: '#5e3620',
+        hair: '#151313', hairHi: '#332e2c', hairStyle: 'curly',
+        shirt: '#b85c3a', shirtHi: '#d47653', shirtSh: '#853d23', collar: '#fde8df',
+        pants: '#334155', pantsHi: '#475569', pantsSh: '#1e293b', shoe: '#18181b',
+        dyn: makeJointState(0.12, 0.36, 9.1, 6.1, 7.1, 4.6)
+      }
+    ],
+    // 3 Standing passengers — EACH raises one arm ABOVE HEAD HEIGHT to hold a hanging ring!
+    stand: [
+      {
+        u: 0.34, floorV: 0.40, scale: 1.00, faceDir: 1, raiseSide: 'right',
+        skin: '#c99776', skinHi: '#e0b292', skinSh: '#996a4d',
+        hair: '#3d2b1f', hairHi: '#5e4534', hairStyle: 'fade',
+        shirt: '#6e232c', shirtHi: '#8f3440', shirtSh: '#4a141b', longSleeve: false,
+        pants: '#bfb29c', pantsHi: '#d8ccb8', pantsSh: '#8e826e', shoe: '#2b323d',
+        dyn: makeJointState(0.07, 0.95, 5.8, 4.9, 6.6, 0.8)
+      },
+      {
+        u: 0.585, floorV: 0.46, scale: 0.96, faceDir: 1, raiseSide: 'right',
+        skin: '#865336', skinHi: '#a36b4b', skinSh: '#5e3620',
+        hair: '#151313', hairHi: '#332e2c', hairStyle: 'bun',
+        shirt: '#eef2f7', shirtHi: '#ffffff', shirtSh: '#c4cfde', collar: '#cbd5e1', longSleeve: false,
+        pants: '#4b525c', pantsHi: '#67707d', pantsSh: '#30353d', shoe: '#f8fafc',
+        dyn: makeJointState(0.15, 1.05, 5.2, 4.5, 6.2, 2.6)
+      },
+      {
+        u: 0.785, floorV: 0.41, scale: 0.99, faceDir: -1, raiseSide: 'left', glasses: true,
+        skin: '#6e4128', skinHi: '#8a5639', skinSh: '#4a2917',
+        hair: '#141212', hairHi: '#302c2a', hairStyle: 'short',
+        shirt: '#1d6b75', shirtHi: '#2a8c99', shirtSh: '#12464d', cardigan: true, longSleeve: true,
+        pants: '#223045', pantsHi: '#354866', pantsSh: '#141d2b', shoe: '#1e293b',
+        dyn: makeJointState(0.22, 1.00, 5.5, 4.7, 6.4, 4.4)
+      }
+    ],
+    // Near-side foreground seated passengers framing both bottom corners
+    seatNear: [
+      {
+        u: 0.065, side: 'left', scale: 1.04,
+        skin: '#a56e4d', skinHi: '#bf8765', skinSh: '#784a30',
+        hair: '#1f1714', hairHi: '#3f302a', hairStyle: 'shoulder',
+        shirt: '#2e4c73', shirtHi: '#426899', shirtSh: '#1d324d',
+        pants: '#1f2937', pantsHi: '#374151', pantsSh: '#111827',
+        dyn: makeJointState(0.12, 0.40, 8.6, 5.9, 6.8, 1.2)
+      },
+      {
+        u: 0.935, side: 'right', scale: 1.04,
+        skin: '#7c4b30', skinHi: '#996244', skinSh: '#57311d',
+        hair: '#141212', hairHi: '#332e2c', hairStyle: 'short',
+        shirt: '#5a436e', shirtHi: '#785c91', shirtSh: '#3a294a',
+        pants: '#293548', pantsHi: '#3e4f6b', pantsSh: '#18202e',
+        dyn: makeJointState(0.18, 0.42, 8.4, 5.6, 6.5, 3.8)
+      }
+    ]
+  };
+
+  function isSickActive() {
+    return state.A > 1.4 && !state.sickDismissed;
+  }
+
+  function resetAllPassengers() {
+    state.strapPhi = 0; state.strapVel = 0;
+    state.sickBlend = 0;
+    const all = [...PAX.seatFar, ...PAX.stand, ...PAX.seatNear];
+    for (const p of all) {
+      const d = p.dyn;
+      d.aEff = 0; d.jEff = 0;
+      d.ankle = 0; d.ankleV = 0; d.kneeFlex = 0;
+      d.hip = 0; d.hipV = 0; d.neck = 0; d.neckV = 0; d.shake = 0;
+      d.ringPhi = 0; d.ringPhiV = 0;
+    }
+  }
+
+  function stepBiomechanics(m, st, dtReal) {
+    // Smooth blend for mild motion-sickness illustration when A > 1.4
+    const sickTgt = isSickActive() ? 1.0 : 0.0;
+    state.sickBlend += (sickTgt - state.sickBlend) * Math.min(1, dtReal * 5.5);
+
+    // Free hanging straps pendulum
+    const targetStrap = Math.max(-0.42, Math.min(0.42, -(st.a * 0.24 + st.j * 0.16)));
+    const strapAcc = 34.0 * (targetStrap - state.strapPhi) - 4.8 * state.strapVel;
+    state.strapVel += strapAcc * dtReal;
+    state.strapPhi += state.strapVel * dtReal;
+
+    const updateOne = (p, isStanding) => {
+      const d = p.dyn;
+      const alphaA = 1 - Math.exp(-dtReal / Math.max(0.03, d.delay));
+      const alphaJ = 1 - Math.exp(-dtReal / Math.max(0.025, d.delay * 0.72));
+      d.aEff += (st.a - d.aEff) * alphaA;
+      d.jEff += (st.j - d.jEff) * alphaJ;
+
+      const jExcess = Math.max(0, Math.abs(d.jEff) - 0.055);
+      const targetShake = jExcess > 0
+        ? Math.sin(state.simClock * 26.0 + d.phase) * Math.min(0.042, jExcess * 0.11)
+        : 0;
+      d.shake += (targetShake - d.shake) * Math.min(1, dtReal * 14);
+
+      const baseSignal = -(d.aEff * 0.195 + d.jEff * 0.30) * d.gain;
+
+      if (isStanding) {
+        const tgtAnkle = Math.max(-0.15, Math.min(0.15, baseSignal * 0.40));
+        const accA = (d.wnA * d.wnA) * (tgtAnkle - d.ankle) - 2 * 0.52 * d.wnA * d.ankleV;
+        d.ankleV += accA * dtReal;
+        d.ankle  += d.ankleV * dtReal;
+
+        const tgtKnee = Math.min(0.24, Math.abs(d.ankle) * 0.95 + Math.abs(d.aEff) * 0.045 * d.gain);
+        d.kneeFlex += (tgtKnee - d.kneeFlex) * Math.min(1, dtReal * 9.0);
+
+        const tgtHip = Math.max(-0.22, Math.min(0.22, baseSignal * 0.60 + d.shake));
+        const accH = (d.wnH * d.wnH) * (tgtHip - d.hip) - 2 * 0.46 * d.wnH * d.hipV;
+        d.hipV += accH * dtReal;
+        d.hip  += d.hipV * dtReal;
+
+        const tgtNeck = Math.max(-0.14, Math.min(0.14, -d.jEff * 0.24 * d.gain - d.hip * 0.28 + d.shake * 1.15));
+        const accN = (d.wnN * d.wnN) * (tgtNeck - d.neck) - 2 * 0.56 * d.wnN * d.neckV;
+        d.neckV += accN * dtReal;
+        d.neck  += d.neckV * dtReal;
+
+        // Held ring swings naturally with both train inertia & the rider's hand pull!
+        const tgtRing = Math.max(-0.42, Math.min(0.42, (d.ankle + d.hip) * 0.95 - d.aEff * 0.08));
+        const rAcc = 32.0 * (tgtRing - d.ringPhi) - 5.2 * d.ringPhiV;
+        d.ringPhiV += rAcc * dtReal;
+        d.ringPhi  += d.ringPhiV * dtReal;
+      } else {
+        d.ankle = 0; d.kneeFlex = 0;
+        const tgtHip = Math.max(-0.15, Math.min(0.15, baseSignal * 0.95 + d.shake * 0.6));
+        const accH = (d.wnH * d.wnH) * (tgtHip - d.hip) - 2 * 0.58 * d.wnH * d.hipV;
+        d.hipV += accH * dtReal;
+        d.hip  += d.hipV * dtReal;
+
+        const tgtNeck = Math.max(-0.11, Math.min(0.11, -d.jEff * 0.16 * d.gain + d.hip * 0.22 + d.shake * 0.8));
+        const accN = (d.wnN * d.wnN) * (tgtNeck - d.neck) - 2 * 0.62 * d.wnN * d.neckV;
+        d.neckV += accN * dtReal;
+        d.neck  += d.neckV * dtReal;
+      }
+    };
+
+    for (const p of PAX.seatFar)  updateOne(p, false);
+    for (const p of PAX.stand)    updateOne(p, true);
+    for (const p of PAX.seatNear) updateOne(p, false);
+  }
+
+  function snapBiomechanicsAt(m, tNew) {
+    const stNow = evalAt(m, tNew);
+    state.strapPhi = Math.max(-0.42, Math.min(0.42, -(stNow.a * 0.24 + stNow.j * 0.16)));
+    state.strapVel = 0;
+
+    const snapOne = (p, isStanding) => {
+      const d = p.dyn;
+      const tDel = Math.max(0, tNew - d.delay * PLAY_SPEED);
+      const s = evalAt(m, tDel);
+      d.aEff = s.a; d.jEff = s.j; d.shake = 0;
+      const sig = -(s.a * 0.195 + s.j * 0.30) * d.gain;
+      if (isStanding) {
+        d.ankle = Math.max(-0.15, Math.min(0.15, sig * 0.40)); d.ankleV = 0;
+        d.kneeFlex = Math.min(0.24, Math.abs(d.ankle) * 0.95 + Math.abs(s.a) * 0.045 * d.gain);
+        d.hip = Math.max(-0.22, Math.min(0.22, sig * 0.60)); d.hipV = 0;
+        d.neck = Math.max(-0.14, Math.min(0.14, -s.j * 0.24 * d.gain - d.hip * 0.28)); d.neckV = 0;
+        d.ringPhi = Math.max(-0.42, Math.min(0.42, (d.ankle + d.hip) * 0.95 - s.a * 0.08)); d.ringPhiV = 0;
+      } else {
+        d.ankle = 0; d.kneeFlex = 0;
+        d.hip = Math.max(-0.15, Math.min(0.15, sig * 0.95)); d.hipV = 0;
+        d.neck = Math.max(-0.11, Math.min(0.11, -s.j * 0.16 * d.gain + d.hip * 0.22)); d.neckV = 0;
+      }
+    };
+    for (const p of PAX.seatFar)  snapOne(p, false);
+    for (const p of PAX.stand)    snapOne(p, true);
+    for (const p of PAX.seatNear) snapOne(p, false);
+  }
+
+  // Exact 2-Bone Analytical Inverse Kinematics
+  function solve2BoneIK(sx, sy, tx, ty, L1, L2, bendDir) {
+    const dx = tx - sx, dy = ty - sy;
+    const rawD = Math.hypot(dx, dy) || 0.001;
+    const d = Math.max(Math.abs(L1 - L2) + 1.2, Math.min(L1 + L2 - 0.6, rawD));
+    const ux = dx / rawD, uy = dy / rawD;
+    const cosA = Math.max(-1, Math.min(1, (L1 * L1 + d * d - L2 * L2) / (2 * L1 * d)));
+    const sinA = Math.sqrt(Math.max(0, 1 - cosA * cosA)) * bendDir;
+    return {
+      ex: sx + (ux * cosA - uy * sinA) * L1,
+      ey: sy + (ux * sinA + uy * cosA) * L1,
+      hx: sx + ux * d,
+      hy: sy + uy * d
+    };
+  }
+
+  function drawShadedLimb(ctx, x1, y1, x2, y2, r1, r2, colHi, colMid, colSh) {
+    const dx = x2 - x1, dy = y2 - y1;
+    const len = Math.hypot(dx, dy) || 1;
+    const nx = -dy / len, ny = dx / len;
+    const grad = ctx.createLinearGradient(x1 - nx * r1, y1 - ny * r1, x1 + nx * r1, y1 + ny * r1);
+    grad.addColorStop(0.0, colHi); grad.addColorStop(0.55, colMid); grad.addColorStop(1.0, colSh);
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(x1 - nx * r1, y1 - ny * r1);
+    ctx.quadraticCurveTo((x1 + x2) * 0.5 - nx * (r1 + r2) * 0.53, (y1 + y2) * 0.5 - ny * (r1 + r2) * 0.53, x2 - nx * r2, y2 - ny * r2);
+    ctx.arc(x2, y2, r2, Math.atan2(-ny, -nx), Math.atan2(ny, nx), false);
+    ctx.quadraticCurveTo((x1 + x2) * 0.5 + nx * (r1 + r2) * 0.53, (y1 + y2) * 0.5 + ny * (r1 + r2) * 0.53, x1 + nx * r1, y1 + ny * r1);
+    ctx.arc(x1, y1, r1, Math.atan2(ny, nx), Math.atan2(-ny, -nx), false);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Anatomical Hand: Palm + Opposing Thumb + 4 Distinct Fingers (Ring Grip / Cover Mouth / Open)
+  function drawAnatomicalHand(ctx, x, y, angle, sc, mode, skinHi, skin, skinSh) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+
+    const gPalm = ctx.createLinearGradient(-4 * sc, -4 * sc, 5 * sc, 5 * sc);
+    gPalm.addColorStop(0, skinHi); gPalm.addColorStop(0.6, skin); gPalm.addColorStop(1, skinSh);
+
+    if (mode === 'ring') {
+      // Palm heel beneath ring bar
+      ctx.fillStyle = gPalm;
+      ctx.beginPath();
+      ctx.ellipse(0, 3.0 * sc, 5.0 * sc, 3.3 * sc, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // 4 distinct curled fingers wrapping tightly OVER the bottom of the ring!
+      for (let i = 0; i < 4; i++) {
+        const fx = (-3.2 + i * 2.15) * sc;
+        const fh = (i === 0 || i === 3 ? 5.8 : 6.6) * sc;
+        ctx.fillStyle = gPalm;
+        ctx.beginPath();
+        ctx.roundRect(fx - 1.0 * sc, -3.2 * sc, 2.0 * sc, fh, 1.0 * sc);
+        ctx.fill();
+        ctx.strokeStyle = skinSh; ctx.lineWidth = 0.65 * sc; ctx.stroke();
+      }
+      // Opposing thumb locking firmly across front knuckles
+      ctx.fillStyle = skinHi;
+      ctx.beginPath();
+      ctx.ellipse(-2.8 * sc, 0.9 * sc, 3.3 * sc, 1.3 * sc, -0.25, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = skinSh; ctx.lineWidth = 0.65 * sc; ctx.stroke();
+    } else if (mode === 'cover') {
+      // Cupped hand gently covering mouth (palm + 4 arched fingers + thumb)
+      ctx.fillStyle = gPalm;
+      ctx.beginPath(); ctx.ellipse(0, 1.0 * sc, 4.0 * sc, 3.6 * sc, 0.15, 0, Math.PI * 2); ctx.fill();
+      for (let i = 0; i < 4; i++) {
+        const fy = (-2.6 + i * 1.7) * sc;
+        ctx.fillStyle = gPalm;
+        ctx.beginPath(); ctx.roundRect(-4.6 * sc, fy - 0.7 * sc, 5.0 * sc, 1.45 * sc, 0.7 * sc); ctx.fill();
+        ctx.strokeStyle = skinSh; ctx.lineWidth = 0.45 * sc; ctx.stroke();
+      }
+      ctx.fillStyle = skinHi;
+      ctx.beginPath(); ctx.ellipse(1.6 * sc, -2.5 * sc, 1.3 * sc, 2.4 * sc, -0.45, 0, Math.PI * 2); ctx.fill();
+    } else {
+      // Natural open / resting / gesturing hand
+      ctx.fillStyle = gPalm;
+      ctx.beginPath(); ctx.ellipse(0, 2.2 * sc, 3.2 * sc, 3.8 * sc, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(-3.1 * sc, 2.4 * sc, 1.15 * sc, 2.5 * sc, 0.48, 0, Math.PI * 2); ctx.fill();
+      for (let i = 0; i < 4; i++) {
+        const fx = (-2.1 + i * 1.4) * sc;
+        const fl = (i === 1 || i === 2 ? 4.4 : 3.6) * sc;
+        ctx.fillStyle = gPalm;
+        ctx.beginPath(); ctx.roundRect(fx - 0.6 * sc, 4.4 * sc, 1.2 * sc, fl, 0.6 * sc); ctx.fill();
+        ctx.strokeStyle = skinSh; ctx.lineWidth = 0.45 * sc; ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawShoe(ctx, x, y, sc, col, dir) {
+    ctx.save();
+    ctx.translate(x, y); ctx.scale(dir, 1);
+    ctx.fillStyle = 'rgba(10, 15, 28, 0.34)';
+    ctx.beginPath(); ctx.ellipse(2.5 * sc, 0.5, 9.2 * sc, 2.6 * sc, 0, 0, Math.PI * 2); ctx.fill();
+    const sg = ctx.createLinearGradient(0, -6 * sc, 0, 0);
+    sg.addColorStop(0, col); sg.addColorStop(1, '#111827');
+    ctx.fillStyle = sg;
+    ctx.beginPath();
+    ctx.moveTo(-5.5 * sc, -1.5 * sc);
+    ctx.quadraticCurveTo(-5.8 * sc, -6.2 * sc, -1.2 * sc, -6.4 * sc);
+    ctx.quadraticCurveTo(3.5 * sc, -5.8 * sc, 7.8 * sc, -3.2 * sc);
+    ctx.quadraticCurveTo(10.2 * sc, -2.0 * sc, 9.6 * sc, -0.5 * sc);
+    ctx.lineTo(-5.5 * sc, -0.5 * sc);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#e5e7eb';
+    ctx.beginPath(); ctx.roundRect(-5.6 * sc, -1.8 * sc, 15.2 * sc, 1.9 * sc, 0.8 * sc); ctx.fill();
+    ctx.restore();
+  }
+
+  // Lifelike Soft-Shaded Head with Blinking, Talking Mouth, Window Gaze & Mild Sick Expression
+  function drawHead(ctx, hx, hy, headAng, r, p, opts = {}) {
+    const { tense = 0, isRear = false, talking = 0, lookDown = 0, sick = 0, lookAway = false } = opts;
+    ctx.save();
+    ctx.translate(hx, hy);
+    ctx.rotate(headAng);
+    const fDir = p.faceDir || 1;
+
+    if (p.hairStyle === 'shoulder') {
+      ctx.fillStyle = p.hair;
+      ctx.beginPath(); ctx.ellipse(-fDir * r * 0.25, r * 0.45, r * 0.96, r * 1.15, 0.08 * fDir, 0, Math.PI * 2); ctx.fill();
+    } else if (p.hairStyle === 'bun') {
+      ctx.fillStyle = p.hair;
+      ctx.beginPath(); ctx.arc(-fDir * r * 0.86, -r * 0.30, r * 0.48, 0, Math.PI * 2); ctx.fill();
+    }
+
+    ctx.fillStyle = p.skinSh;
+    ctx.beginPath(); ctx.ellipse(-fDir * r * 0.80, r * 0.08, r * 0.20, r * 0.32, 0, 0, Math.PI * 2); ctx.fill();
+
+    // Sculpted Cranium + Natural Jawline
+    const skinG = ctx.createRadialGradient(fDir * r * 0.25, -r * 0.28, r * 0.12, 0, 0, r * 1.25);
+    skinG.addColorStop(0.0, p.skinHi);
+    skinG.addColorStop(0.58, p.skin);
+    skinG.addColorStop(1.0, p.skinSh);
+    ctx.fillStyle = skinG;
+    ctx.beginPath();
+    ctx.moveTo(0, -r * 1.06);
+    ctx.bezierCurveTo(r * 0.88, -r * 1.04, r * 0.96, -r * 0.15, r * 0.78, r * 0.48);
+    ctx.quadraticCurveTo(r * 0.42, r * 1.04, 0, r * 1.06);
+    ctx.quadraticCurveTo(-r * 0.42, r * 1.04, -r * 0.78, r * 0.48);
+    ctx.bezierCurveTo(-r * 0.96, -r * 0.15, -r * 0.88, -r * 1.04, 0, -r * 1.06);
+    ctx.closePath(); ctx.fill();
+
+    // Mild pale greenish tint on cheeks when motion-sick (subtle, not cartoon!)
+    if (sick > 0.05) {
+      ctx.fillStyle = `rgba(148, 188, 128, ${0.34 * sick})`;
+      ctx.beginPath(); ctx.ellipse(fDir * r * 0.15, r * 0.20, r * 0.65, r * 0.52, 0, 0, Math.PI * 2); ctx.fill();
+    }
+
+    if (!isRear && !lookAway) {
+      ctx.fillStyle = 'rgba(0,0,0,0.06)';
+      ctx.beginPath(); ctx.ellipse(-fDir * r * 0.22, r * 0.42, r * 0.48, r * 0.35, 0, 0, Math.PI * 2); ctx.fill();
+
+      // Natural blinking cycle unique per passenger
+      const blinkCycle = (state.simClock + p.dyn.phase * 1.3) % 4.6;
+      const isBlinking = blinkCycle > 4.46;
+
+      const ex1 = fDir * r * 0.16, ex2 = fDir * r * 0.56;
+      const ey = -r * 0.05 + lookDown * r * 0.14;
+
+      if (sick > 0.45) {
+        // Squeezed uncomfortable eyes
+        ctx.strokeStyle = '#291f1a'; ctx.lineWidth = Math.max(1.0, r * 0.10);
+        ctx.beginPath();
+        ctx.moveTo(ex1 - r * 0.13, ey - r * 0.04); ctx.lineTo(ex1 + r * 0.12, ey + r * 0.04);
+        ctx.moveTo(ex1 - r * 0.12, ey + r * 0.05); ctx.lineTo(ex1 + r * 0.11, ey - r * 0.02);
+        ctx.moveTo(ex2 - r * 0.10, ey + r * 0.04); ctx.lineTo(ex2 + r * 0.11, ey - r * 0.04);
+        ctx.stroke();
+      } else if (isBlinking || lookDown > 0.6) {
+        // Closed blink or softly lowered eyelids while reading/checking phone
+        ctx.strokeStyle = '#291f1a'; ctx.lineWidth = Math.max(0.95, r * 0.095);
+        ctx.beginPath();
+        ctx.arc(ex1, ey, r * 0.13, 0.15, Math.PI - 0.15);
+        ctx.moveTo(ex2 - r * 0.11, ey); ctx.arc(ex2, ey, r * 0.11, 0.15, Math.PI - 0.15);
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath(); ctx.ellipse(ex1, ey, r * 0.15, r * 0.09, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(ex2, ey, r * 0.12, r * 0.085, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#181412';
+        ctx.beginPath(); ctx.arc(ex1 + fDir * r * 0.03, ey + lookDown * r * 0.03, r * 0.068, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(ex2 + fDir * r * 0.025, ey + lookDown * r * 0.03, r * 0.060, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.75)';
+        ctx.beginPath(); ctx.arc(ex1 + fDir * r * 0.05, ey - r * 0.025, r * 0.022, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // Eyebrows (furrowed gently if sick)
+      ctx.strokeStyle = p.hair; ctx.lineWidth = Math.max(1.0, r * 0.11); ctx.lineCap = 'round';
+      const browTilt = sick * r * 0.10;
+      ctx.beginPath();
+      ctx.moveTo(ex1 - r * 0.14, ey - r * 0.19 + browTilt); ctx.quadraticCurveTo(ex1, ey - r * 0.24, ex1 + r * 0.14, ey - r * 0.18 - browTilt);
+      ctx.moveTo(ex2 - r * 0.11, ey - r * 0.19 - browTilt); ctx.quadraticCurveTo(ex2, ey - r * 0.24, ex2 + r * 0.11, ey - r * 0.18 + browTilt);
+      ctx.stroke();
+
+      if (p.glasses) {
+        ctx.strokeStyle = '#334155'; ctx.lineWidth = Math.max(0.9, r * 0.08);
+        ctx.beginPath();
+        ctx.roundRect(ex1 - r * 0.18, ey - r * 0.12, r * 0.36, r * 0.24, r * 0.06);
+        ctx.roundRect(ex2 - r * 0.14, ey - r * 0.12, r * 0.29, r * 0.23, r * 0.06);
+        ctx.stroke();
+      }
+
+      // Nose
+      ctx.strokeStyle = p.skinSh; ctx.lineWidth = Math.max(1.0, r * 0.09);
+      ctx.beginPath();
+      ctx.moveTo(fDir * r * 0.38, -r * 0.06);
+      ctx.quadraticCurveTo(fDir * r * 0.49, r * 0.14, fDir * r * 0.46, r * 0.23);
+      ctx.quadraticCurveTo(fDir * r * 0.38, r * 0.28, fDir * r * 0.32, r * 0.24);
+      ctx.stroke();
+
+      // Mouth (animated gently when talking, closed/still when jolted or silent!)
+      const my = r * 0.50;
+      if (talking > 0.2 && sick < 0.3) {
+        ctx.fillStyle = '#5c2824';
+        ctx.beginPath();
+        ctx.ellipse(fDir * r * 0.35, my + r * 0.02, r * 0.13, r * (0.04 + talking * 0.07), 0, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.strokeStyle = '#6b3630'; ctx.lineWidth = Math.max(1.0, r * 0.095);
+        ctx.beginPath();
+        if (tense > 0.6 || sick > 0.3) {
+          ctx.moveTo(fDir * r * 0.18, my + r * 0.04);
+          ctx.quadraticCurveTo(fDir * r * 0.36, my - r * 0.04, fDir * r * 0.50, my + r * 0.04);
+        } else {
+          ctx.moveTo(fDir * r * 0.19, my);
+          ctx.quadraticCurveTo(fDir * r * 0.36, my + r * 0.07, fDir * r * 0.51, my - r * 0.02);
+        }
+        ctx.stroke();
+      }
+    } else if (lookAway && !isRear) {
+      // Side profile looking out the sunlit window!
+      ctx.strokeStyle = p.skinSh; ctx.lineWidth = Math.max(1.0, r * 0.09);
+      ctx.beginPath();
+      ctx.moveTo(fDir * r * 0.72, -r * 0.05); ctx.lineTo(fDir * r * 0.90, r * 0.14); ctx.lineTo(fDir * r * 0.74, r * 0.20);
+      ctx.stroke();
+      ctx.fillStyle = '#181412';
+      ctx.beginPath(); ctx.arc(fDir * r * 0.56, -r * 0.06, r * 0.065, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Layered Hair Cap with Soft Sheen
+    const hairG = ctx.createLinearGradient(-r, -r, r, r * 0.4);
+    hairG.addColorStop(0, p.hairHi); hairG.addColorStop(0.55, p.hair); hairG.addColorStop(1, '#0c0a09');
+    ctx.fillStyle = hairG;
+
+    if (isRear) {
+      ctx.beginPath(); ctx.ellipse(0, -r * 0.12, r * 0.96, r * 1.02, 0, 0, Math.PI * 2); ctx.fill();
+      if (p.hairStyle === 'shoulder') {
+        ctx.beginPath(); ctx.ellipse(0, r * 0.52, r * 0.92, r * 0.92, 0, 0, Math.PI * 2); ctx.fill();
+      }
+    } else if (p.hairStyle === 'curly') {
+      for (let a = Math.PI * 0.86; a <= Math.PI * 2.12; a += 0.32) {
+        ctx.beginPath();
+        ctx.arc(Math.cos(a) * r * 0.78, Math.sin(a) * r * 0.86 - r * 0.18, r * 0.30, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (p.hairStyle === 'wavy') {
+      ctx.beginPath();
+      ctx.moveTo(-fDir * r * 0.88, -r * 0.02);
+      ctx.bezierCurveTo(-fDir * r * 0.96, -r * 1.16, fDir * r * 0.82, -r * 1.24, fDir * r * 0.80, -r * 0.42);
+      ctx.quadraticCurveTo(fDir * r * 0.25, -r * 0.58, -fDir * r * 0.42, -r * 0.34);
+      ctx.quadraticCurveTo(-fDir * r * 0.65, -r * 0.08, -fDir * r * 0.88, -r * 0.02);
+      ctx.closePath(); ctx.fill();
+    } else if (p.hairStyle === 'shoulder') {
+      ctx.beginPath();
+      ctx.moveTo(-fDir * r * 0.92, r * 0.35);
+      ctx.bezierCurveTo(-fDir * r * 1.05, -r * 1.12, fDir * r * 0.75, -r * 1.18, fDir * r * 0.76, -r * 0.44);
+      ctx.quadraticCurveTo(fDir * r * 0.15, -r * 0.64, -fDir * r * 0.48, -r * 0.22);
+      ctx.closePath(); ctx.fill();
+    } else {
+      ctx.beginPath();
+      ctx.arc(0, -r * 0.20, r * 0.95, Math.PI * 0.90, Math.PI * 2.06);
+      ctx.quadraticCurveTo(fDir * r * 0.25, -r * 0.58, -fDir * r * 0.86, -r * 0.10);
+      ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // Draw Hanging Overhead Ring & Woven Strap (returns exact bottom grip coordinates!)
+  function drawHangingRing(ctx, railX, railY, strapLen, ringR, phi) {
+    ctx.save();
+    ctx.translate(railX, railY);
+    ctx.rotate(-phi);
+    // Metal rail clamp
+    ctx.fillStyle = '#334155';
+    ctx.beginPath(); ctx.roundRect(-4.0, -3.2, 8.0, 6.4, 2); ctx.fill();
+    // Woven tan strap
+    const bandH = Math.max(6, strapLen - ringR);
+    ctx.fillStyle = '#cbb382';
+    ctx.fillRect(-2.6, 2.5, 5.2, bandH);
+    ctx.strokeStyle = '#967d4f'; ctx.lineWidth = 0.75;
+    ctx.strokeRect(-2.6, 2.5, 5.2, bandH);
+    // Ergonomic light-gray ring
+    ctx.strokeStyle = '#edf1f6'; ctx.lineWidth = 3.4;
+    ctx.beginPath(); ctx.arc(0, strapLen, ringR, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 0.9; ctx.stroke();
+    ctx.restore();
+
+    const totalLen = strapLen + ringR;
+    return {
+      x: railX + Math.sin(phi) * totalLen,
+      y: railY + Math.cos(phi) * totalLen
+    };
+  }
+
+  // Standing Passenger — ALWAYS raises one arm ABOVE HEAD HEIGHT to wrap fingers around an overhead ring!
+  function drawStandingPassenger(ctx, footX, footY, railY, H, p) {
+    const d = p.dyn;
+    const sc = H / 145;
+    const thighLen = H * 0.235;
+    const shinLen  = H * 0.225;
+    const torsoLen = H * 0.325;
+    const neckLen  = H * 0.048;
+    const headR    = H * 0.070;
+    const uArmLen  = H * 0.195;
+    const fArmLen  = H * 0.190;
+
+    // Feet stay firmly planted on floor
+    const stance = 12.0 * sc;
+    const fL = { x: footX - stance, y: footY };
+    const fR = { x: footX + stance, y: footY };
+
+    // Separate ankle, knee, hip, neck bending
+    const effLeg = (thighLen + shinLen) * (1 - d.kneeFlex * 0.12);
+    const hipX = footX + Math.sin(d.ankle) * effLeg;
+    const hipY = footY - Math.cos(d.ankle) * effLeg;
+
+    const kneePush = Math.sin(d.ankle) * 10 * sc + Math.sign(d.ankle || 1) * d.kneeFlex * 13 * sc;
+    const kL = { x: (fL.x + hipX - 4 * sc) * 0.5 + kneePush * 0.55, y: (fL.y + hipY) * 0.5 + d.kneeFlex * 6 * sc };
+    const kR = { x: (fR.x + hipX + 4 * sc) * 0.5 + kneePush * 0.55, y: (fR.y + hipY) * 0.5 + d.kneeFlex * 6 * sc };
+
+    const torsoAng = d.ankle + d.hip;
+    const shX = hipX + Math.sin(torsoAng) * torsoLen;
+    const shY = hipY - Math.cos(torsoAng) * torsoLen;
+
+    const neckAng = torsoAng + d.neck;
+    const neckX = shX + Math.sin(neckAng * 0.85) * neckLen;
+    const neckY = shY - Math.cos(neckAng * 0.85) * neckLen;
+    const headX = neckX + Math.sin(neckAng) * (headR * 1.05);
+    const headY = neckY - Math.cos(neckAng) * (headR * 1.05);
+
+    const shW = H * 0.094;
+    const raiseRight = p.raiseSide !== 'left';
+    const shGripX = shX + Math.cos(torsoAng) * (raiseRight ? shW : -shW);
+    const shGripY = shY + Math.sin(torsoAng) * (raiseRight ? shW : -shW);
+    const shFreeX = shX + Math.cos(torsoAng) * (raiseRight ? -shW : shW);
+    const shFreeY = shY + Math.sin(torsoAng) * (raiseRight ? -shW : shW);
+
+    // Position this passenger's dedicated overhead ring ABOVE HEAD HEIGHT (verified always reachable!)
+    const ringR = Math.max(5.8, Math.min(9.2, H * 0.056));
+    const headTopNeutral = footY - H;
+    const targetGripY = headTopNeutral - H * 0.065; // Clearly above top of head!
+    const strapLen = Math.max(10, (targetGripY - ringR) - railY);
+    const railX = footX + (raiseRight ? H * 0.11 : -H * 0.11);
+
+    // Compute exact constrained ring swing so the hand NEVER detaches from the ring
+    const totalStrap = strapLen + ringR;
+    const rawGripX = railX + Math.sin(d.ringPhi) * totalStrap;
+    const rawGripY = railY + Math.cos(d.ringPhi) * totalStrap;
+    let phiFinal = d.ringPhi;
+    const distCheck = Math.hypot(rawGripX - shGripX, rawGripY - shGripY);
+    if (distCheck > (uArmLen + fArmLen - 2)) {
+      // Gently pull ring toward shoulder along strap arc to keep firm physical attachment
+      const angToSh = Math.atan2(shGripX - railX, totalStrap);
+      phiFinal = Math.max(-0.46, Math.min(0.46, angToSh));
+    }
+    const grip = drawHangingRing(ctx, railX, railY, strapLen, ringR, phiFinal);
+
+    // Grounded shadow under shoes
+    ctx.fillStyle = 'rgba(8, 13, 24, 0.30)';
+    ctx.beginPath(); ctx.ellipse(footX, footY + 1, stance + 12 * sc, 4.2 * sc, 0, 0, Math.PI * 2); ctx.fill();
+
+    // --- RELAXED / BALANCING FREE ARM ---
+    const freeSide = raiseRight ? -1 : 1;
+    const freeHandX = shFreeX + freeSide * (10 + Math.abs(torsoAng) * 26) * sc - torsoAng * 16 * sc;
+    const freeHandY = shFreeY + (uArmLen + fArmLen) * 0.78 - Math.abs(torsoAng) * 16 * sc;
+    const ikFree = solve2BoneIK(shFreeX, shFreeY, freeHandX, freeHandY, uArmLen * 0.92, fArmLen * 0.92, -freeSide);
+    drawShadedLimb(ctx, shFreeX, shFreeY, ikFree.ex, ikFree.ey, 5.1 * sc, 4.1 * sc, p.shirtHi, p.shirt, p.shirtSh);
+    drawShadedLimb(ctx, ikFree.ex, ikFree.ey, ikFree.hx, ikFree.hy, 4.0 * sc, 3.0 * sc,
+      p.longSleeve ? p.shirtHi : p.skinHi, p.longSleeve ? p.shirt : p.skin, p.longSleeve ? p.shirtSh : p.skinSh);
+    drawAnatomicalHand(ctx, ikFree.hx, ikFree.hy, Math.atan2(ikFree.hy - ikFree.ey, ikFree.hx - ikFree.ex) - Math.PI / 2, sc, 'open', p.skinHi, p.skin, p.skinSh);
+
+    // --- LEGS & SHOES ---
+    drawShadedLimb(ctx, hipX - 4.5 * sc, hipY, kL.x, kL.y, 7.6 * sc, 6.0 * sc, p.pants, p.pantsSh, '#111827');
+    drawShadedLimb(ctx, kL.x, kL.y, fL.x, fL.y - 4 * sc, 5.8 * sc, 4.3 * sc, p.pants, p.pantsSh, '#111827');
+    drawShoe(ctx, fL.x, fL.y, sc, p.shoe, p.faceDir || 1);
+
+    drawShadedLimb(ctx, hipX + 4.5 * sc, hipY, kR.x, kR.y, 7.8 * sc, 6.1 * sc, p.pantsHi, p.pants, p.pantsSh);
+    drawShadedLimb(ctx, kR.x, kR.y, fR.x, fR.y - 4 * sc, 5.9 * sc, 4.4 * sc, p.pantsHi, p.pants, p.pantsSh);
+    drawShoe(ctx, fR.x, fR.y, sc, p.shoe, p.faceDir || 1);
+
+    // --- TORSO & CLOTHING ---
+    ctx.save();
+    ctx.translate(hipX, hipY);
+    ctx.rotate(torsoAng);
+    const tG = ctx.createLinearGradient(-15 * sc, -torsoLen, 16 * sc, 0);
+    tG.addColorStop(0.0, p.shirtHi); tG.addColorStop(0.55, p.shirt); tG.addColorStop(1.0, p.shirtSh);
+    ctx.fillStyle = tG;
+    ctx.beginPath();
+    ctx.moveTo(-11.2 * sc, 2 * sc);
+    ctx.bezierCurveTo(-13.5 * sc, -torsoLen * 0.42, -15.5 * sc, -torsoLen * 0.85, -13.2 * sc, -torsoLen - 1 * sc);
+    ctx.quadraticCurveTo(0, -torsoLen - 6 * sc, 13.2 * sc, -torsoLen - 1 * sc);
+    ctx.bezierCurveTo(15.5 * sc, -torsoLen * 0.85, 13.5 * sc, -torsoLen * 0.42, 11.2 * sc, 2 * sc);
+    ctx.quadraticCurveTo(0, 4.5 * sc, -11.2 * sc, 2 * sc);
+    ctx.closePath(); ctx.fill();
+
+    ctx.strokeStyle = 'rgba(0,0,0,0.12)'; ctx.lineWidth = 1.0 * sc;
+    ctx.beginPath();
+    ctx.moveTo(-6 * sc, -torsoLen * 0.25); ctx.quadraticCurveTo(0, -torsoLen * 0.18, 7 * sc, -torsoLen * 0.28);
+    ctx.stroke();
+    ctx.fillStyle = '#1f2937'; ctx.fillRect(-10.6 * sc, -1.5 * sc, 21.2 * sc, 3.2 * sc);
+
+    if (p.cardigan) {
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.moveTo(-4.8 * sc, -torsoLen - 3 * sc); ctx.lineTo(4.8 * sc, -torsoLen - 3 * sc);
+      ctx.lineTo(3.2 * sc, 0); ctx.lineTo(-3.2 * sc, 0); ctx.closePath(); ctx.fill();
+    } else if (p.collar) {
+      ctx.fillStyle = p.collar;
+      ctx.beginPath();
+      ctx.moveTo(-5.5 * sc, -torsoLen - 3 * sc); ctx.lineTo(0, -torsoLen + 7 * sc); ctx.lineTo(5.5 * sc, -torsoLen - 3 * sc);
+      ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+
+    // --- NECK & HEAD ---
+    drawShadedLimb(ctx, shX, shY - 1 * sc, neckX, neckY, 4.7 * sc, 4.1 * sc, p.skinHi, p.skin, p.skinSh);
+    const tense = Math.min(1, Math.abs(d.aEff) / 1.1 + Math.abs(d.jEff) * 2.2);
+    drawHead(ctx, headX, headY, neckAng, headR, p, { tense });
+
+    // --- RAISED ARM HOLDING OVERHEAD RING ABOVE HEAD HEIGHT (2-BONE IK) ---
+    const bend = raiseRight ? 1 : -1;
+    const ikUp = solve2BoneIK(shGripX, shGripY, grip.x, grip.y, uArmLen, fArmLen, bend);
+    drawShadedLimb(ctx, shGripX, shGripY, ikUp.ex, ikUp.ey, 5.2 * sc, 4.2 * sc, p.shirtHi, p.shirt, p.shirtSh);
+    drawShadedLimb(ctx, ikUp.ex, ikUp.ey, ikUp.hx, ikUp.hy, 4.1 * sc, 3.1 * sc,
+      p.longSleeve ? p.shirtHi : p.skinHi, p.longSleeve ? p.shirt : p.skin, p.longSleeve ? p.shirtSh : p.skinSh);
+
+    // Fingers wrapped firmly around the hanging ring!
+    drawAnatomicalHand(ctx, grip.x, grip.y, -phiFinal, sc, 'ring', p.skinHi, p.skin, p.skinSh);
+  }
+
+  // Far-Side Seated Passenger with Normal Everyday Activities + Mild Motion-Sickness Mode when A > 1.4
+  function drawFarSeatedPassenger(ctx, seatX, seatY, floorY, H, p, strongJolt) {
+    const d = p.dyn;
+    const sc = H / 145;
+    const torsoLen = H * 0.305;
+    const neckLen  = H * 0.048;
+    const headR    = H * 0.072;
+    const clk = state.simClock;
+
+    const sick = p.canGetSick ? state.sickBlend : 0;
+
+    // Subtle natural activity movements (paused when jolt is strong!)
+    const calmFactor = strongJolt ? 0 : 1;
+    let idleHeadTilt = 0, idleTorsoShift = 0, talkingAmt = 0, lookDown = 0, lookAway = false;
+
+    if (sick > 0.15) {
+      // Mild gentle forward hunch & rhythmic breath dip toward paper bag
+      const heave = (0.5 + 0.5 * Math.sin(clk * 4.2)) * sick;
+      idleTorsoShift = 0.06 * sick;
+      idleHeadTilt = (0.14 + heave * 0.12) * sick;
+      lookDown = 0.85 * sick;
+    } else if (p.activity === 'talkA') {
+      // Alternates speaking turns with partner B; pauses immediately when jolt is strong!
+      const turn = Math.sin(clk * 0.9) > -0.15 ? 1 : 0;
+      talkingAmt = calmFactor * turn * (0.45 + 0.45 * Math.sin(clk * 11.5));
+      idleHeadTilt = calmFactor * (0.04 * Math.sin(clk * 2.4) + 0.04);
+    } else if (p.activity === 'talkB') {
+      const turn = Math.sin(clk * 0.9) <= -0.15 ? 1 : 0;
+      talkingAmt = calmFactor * turn * (0.45 + 0.45 * Math.sin(clk * 10.2 + 1.1));
+      idleHeadTilt = calmFactor * (-0.045 * Math.sin(clk * 2.1 + 0.8) - 0.04);
+    } else if (p.activity === 'read') {
+      lookDown = 0.75;
+      idleHeadTilt = 0.03 * Math.sin(clk * 1.1);
+    } else if (p.activity === 'phone') {
+      lookDown = 0.82;
+      idleHeadTilt = -0.025 * Math.sin(clk * 1.4);
+    } else if (p.activity === 'window') {
+      lookAway = true;
+      idleHeadTilt = 0.04 * Math.sin(clk * 0.85);
+    }
+
+    // Hips stay anchored on the bench seat!
+    const hipX = seatX;
+    const hipY = seatY - 3 * sc;
+
+    const torsoAng = d.hip + idleTorsoShift * 0.4;
+    const sickDrop = sick * 7 * sc; // Gentle forward hunch into bag
+    const shX = hipX + Math.sin(torsoAng) * torsoLen;
+    const shY = hipY - Math.cos(torsoAng) * torsoLen + sickDrop;
+    const neckAng = torsoAng + d.neck + idleHeadTilt;
+    const neckX = shX + Math.sin(neckAng * 0.85) * neckLen;
+    const neckY = shY - Math.cos(neckAng * 0.85) * neckLen;
+    const headX = neckX + Math.sin(neckAng) * (headR * 1.05);
+    const headY = neckY - Math.cos(neckAng) * (headR * 1.05) + sick * (3 + 2.5 * Math.sin(clk * 4.2)) * sc;
+
+    const kneeY = seatY + 12 * sc;
+    const kL = { x: seatX - 9.5 * sc, y: kneeY };
+    const kR = { x: seatX + 9.5 * sc, y: kneeY };
+    const fL = { x: seatX - 10.5 * sc, y: floorY };
+    const fR = { x: seatX + 10.5 * sc, y: floorY };
+
+    // Torso
+    ctx.save();
+    ctx.translate(hipX, hipY);
+    ctx.rotate(torsoAng);
+    const tG = ctx.createLinearGradient(-14 * sc, -torsoLen, 14 * sc, 0);
+    tG.addColorStop(0, p.shirtHi); tG.addColorStop(0.55, p.shirt); tG.addColorStop(1, p.shirtSh);
+    ctx.fillStyle = tG;
+    ctx.beginPath();
+    ctx.moveTo(-11.5 * sc, 3 * sc);
+    ctx.bezierCurveTo(-13.8 * sc, -torsoLen * 0.45, -15.2 * sc, -torsoLen * 0.85, -13 * sc, -torsoLen + sickDrop);
+    ctx.quadraticCurveTo(0, -torsoLen - 5 * sc + sickDrop, 13 * sc, -torsoLen + sickDrop);
+    ctx.bezierCurveTo(15.2 * sc, -torsoLen * 0.85, 13.8 * sc, -torsoLen * 0.45, 11.5 * sc, 3 * sc);
+    ctx.closePath(); ctx.fill();
+
+    if (p.pattern === 'plaid') {
+      ctx.save(); ctx.clip();
+      ctx.strokeStyle = 'rgba(30, 58, 138, 0.28)'; ctx.lineWidth = 1.4 * sc;
+      for (let gx = -16 * sc; gx <= 16 * sc; gx += 4.5 * sc) {
+        ctx.beginPath(); ctx.moveTo(gx, -torsoLen - 6 * sc); ctx.lineTo(gx, 6 * sc); ctx.stroke();
+      }
+      for (let gy = -torsoLen - 4 * sc; gy <= 4 * sc; gy += 4.5 * sc) {
+        ctx.beginPath(); ctx.moveTo(-16 * sc, gy); ctx.lineTo(16 * sc, gy); ctx.stroke();
+      }
+      ctx.restore();
+    } else if (p.cardigan) {
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath(); ctx.moveTo(-4.2 * sc, -torsoLen - 2 * sc); ctx.lineTo(4.2 * sc, -torsoLen - 2 * sc);
+      ctx.lineTo(2.8 * sc, 2 * sc); ctx.lineTo(-2.8 * sc, 2 * sc); ctx.closePath(); ctx.fill();
+    } else if (p.collar) {
+      ctx.fillStyle = p.collar;
+      ctx.beginPath(); ctx.moveTo(-4.8 * sc, -torsoLen - 2 * sc + sickDrop); ctx.lineTo(0, -torsoLen + 6 * sc + sickDrop);
+      ctx.lineTo(4.8 * sc, -torsoLen - 2 * sc + sickDrop); ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+
+    // Neck & Head
+    drawShadedLimb(ctx, shX, shY - 1 * sc, neckX, neckY, 4.6 * sc, 4.0 * sc, p.skinHi, p.skin, p.skinSh);
+    drawHead(ctx, headX, headY, neckAng, headR, p, {
+      tense: Math.min(0.8, Math.abs(d.aEff) * 0.55),
+      talking: talkingAmt,
+      lookDown,
+      sick,
+      lookAway
+    });
+
+    // Seated Legs & Planted Shoes
+    drawShadedLimb(ctx, hipX - 6.5 * sc, hipY + 2 * sc, kL.x, kL.y, 7.6 * sc, 6.8 * sc, p.pantsHi, p.pants, p.pantsSh);
+    drawShadedLimb(ctx, hipX + 6.5 * sc, hipY + 2 * sc, kR.x, kR.y, 7.6 * sc, 6.8 * sc, p.pantsHi, p.pants, p.pantsSh);
+    drawShadedLimb(ctx, kL.x, kL.y, fL.x, fL.y - 3 * sc, 5.8 * sc, 4.2 * sc, p.pantsHi, p.pants, p.pantsSh);
+    drawShadedLimb(ctx, kR.x, kR.y, fR.x, fR.y - 3 * sc, 5.8 * sc, 4.2 * sc, p.pantsHi, p.pants, p.pantsSh);
+    drawShoe(ctx, fL.x, fL.y, sc * 0.90, p.shoe, -1);
+    drawShoe(ctx, fR.x, fR.y, sc * 0.90, p.shoe, 1);
+
+    // Arms, Hands & Activity Props
+    const shLX = shX - Math.cos(torsoAng) * 11 * sc, shLY = shY - Math.sin(torsoAng) * 11 * sc;
+    const shRX = shX + Math.cos(torsoAng) * 11 * sc, shRY = shY + Math.sin(torsoAng) * 11 * sc;
+    const lapX = hipX + Math.sin(torsoAng) * 4 * sc, lapY = kneeY - 3 * sc;
+
+    if (sick > 0.35) {
+      // MILD, NON-GRAPHIC MOTION-SICKNESS ILLUSTRATION (Peak accel A > 1.4 m/s²)
+      // Left arm holds open brown paper bag in front of chin/lap
+      const bagX = headX + 3 * sc;
+      const bagY = headY + headR * 1.45;
+      const bagHandX = bagX - 7.5 * sc, bagHandY = bagY + 3 * sc;
+      const elbL = { x: shLX - 4 * sc, y: (shLY + bagHandY) * 0.56 };
+      drawShadedLimb(ctx, shLX, shLY, elbL.x, elbL.y, 4.8 * sc, 3.9 * sc, p.shirtHi, p.shirt, p.shirtSh);
+      drawShadedLimb(ctx, elbL.x, elbL.y, bagHandX, bagHandY, 3.7 * sc, 2.9 * sc, p.skinHi, p.skin, p.skinSh);
+
+      // Crinkled brown paper motion-sickness bag (clean & non-graphic)
+      ctx.save();
+      ctx.translate(bagX, bagY);
+      const bG = ctx.createLinearGradient(-8 * sc, 0, 8 * sc, 16 * sc);
+      bG.addColorStop(0, '#c9a67a'); bG.addColorStop(1, '#9c784c');
+      ctx.fillStyle = bG;
+      ctx.beginPath();
+      ctx.moveTo(-7.5 * sc, 0); ctx.lineTo(7.5 * sc, 0);
+      ctx.lineTo(9.0 * sc, 16 * sc); ctx.lineTo(-9.0 * sc, 16 * sc);
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#755632'; ctx.lineWidth = 1.0 * sc; ctx.stroke();
+      // Open dark oval rim at top of bag
+      ctx.fillStyle = '#4a351d';
+      ctx.beginPath(); ctx.ellipse(0, 0.5 * sc, 7.2 * sc, 2.5 * sc, 0, 0, Math.PI * 2); ctx.fill();
+      // Subtle non-graphic motion lines near bag opening during gentle dip
+      if (Math.sin(clk * 4.2) > 0.25) {
+        ctx.strokeStyle = 'rgba(134, 175, 118, 0.72)'; ctx.lineWidth = 1.2 * sc;
+        ctx.beginPath();
+        ctx.moveTo(-2.5 * sc, -4.5 * sc); ctx.lineTo(-1.5 * sc, -0.5 * sc);
+        ctx.moveTo(2.0 * sc, -4.5 * sc);  ctx.lineTo(1.2 * sc, -0.5 * sc);
+        ctx.stroke();
+      }
+      ctx.restore();
+      drawAnatomicalHand(ctx, bagHandX, bagHandY, -0.4, sc * 0.85, 'open', p.skinHi, p.skin, p.skinSh);
+
+      // Right arm raised gently to cover side of mouth!
+      const mouthX = headX + 4.5 * sc, mouthY = headY + headR * 0.52;
+      const elbR = { x: shRX + 7 * sc, y: (shRY + mouthY) * 0.55 + 6 * sc };
+      drawShadedLimb(ctx, shRX, shRY, elbR.x, elbR.y, 4.8 * sc, 3.9 * sc, p.shirtHi, p.shirt, p.shirtSh);
+      drawShadedLimb(ctx, elbR.x, elbR.y, mouthX, mouthY, 3.7 * sc, 2.9 * sc, p.skinHi, p.skin, p.skinSh);
+      drawAnatomicalHand(ctx, mouthX, mouthY, 0.1, sc * 0.90, 'cover', p.skinHi, p.skin, p.skinSh);
+      return;
+    }
+
+    if (p.activity === 'read') {
+      // Holding an open book / notebook with both hands
+      const bkX = lapX, bkY = lapY - 5 * sc;
+      drawShadedLimb(ctx, shLX, shLY, shLX - 4 * sc, (shLY + bkY) * 0.54, 4.7 * sc, 3.9 * sc, p.shirtHi, p.shirt, p.shirtSh);
+      drawShadedLimb(ctx, shLX - 4 * sc, (shLY + bkY) * 0.54, bkX - 9 * sc, bkY + 2 * sc, 3.7 * sc, 2.9 * sc, p.skinHi, p.skin, p.skinSh);
+      drawShadedLimb(ctx, shRX, shRY, shRX + 4 * sc, (shRY + bkY) * 0.54, 4.7 * sc, 3.9 * sc, p.shirtHi, p.shirt, p.shirtSh);
+      drawShadedLimb(ctx, shRX + 4 * sc, (shRY + bkY) * 0.54, bkX + 9 * sc, bkY + 2 * sc, 3.7 * sc, 2.9 * sc, p.skinHi, p.skin, p.skinSh);
+
+      // Open book pages
+      ctx.fillStyle = '#334155';
+      ctx.beginPath(); ctx.roundRect(bkX - 11.5 * sc, bkY - 5.5 * sc, 23 * sc, 12.5 * sc, 2 * sc); ctx.fill();
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(bkX - 10 * sc, bkY - 4.5 * sc, 9.2 * sc, 10.5 * sc);
+      ctx.fillRect(bkX + 0.8 * sc, bkY - 4.5 * sc, 9.2 * sc, 10.5 * sc);
+      ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 0.7 * sc;
+      for (let ly = -2; ly <= 3.5; ly += 2.2) {
+        ctx.beginPath();
+        ctx.moveTo(bkX - 8.5 * sc, bkY + ly * sc); ctx.lineTo(bkX - 2.2 * sc, bkY + ly * sc);
+        ctx.moveTo(bkX + 2.2 * sc, bkY + ly * sc); ctx.lineTo(bkX + 8.5 * sc, bkY + ly * sc);
+        ctx.stroke();
+      }
+      drawAnatomicalHand(ctx, bkX - 9 * sc, bkY + 2 * sc, -0.6, sc * 0.82, 'open', p.skinHi, p.skin, p.skinSh);
+      drawAnatomicalHand(ctx, bkX + 9 * sc, bkY + 2 * sc,  0.6, sc * 0.82, 'open', p.skinHi, p.skin, p.skinSh);
+    } else if (p.activity === 'phone') {
+      const phX = lapX - 1 * sc, phY = lapY - 6 * sc + Math.sin(clk * 2.5) * 0.8 * sc;
+      drawShadedLimb(ctx, shLX, shLY, shLX - 4 * sc, (shLY + phY) * 0.55, 4.7 * sc, 3.9 * sc, p.shirtHi, p.shirt, p.shirtSh);
+      drawShadedLimb(ctx, shLX - 4 * sc, (shLY + phY) * 0.55, phX - 4 * sc, phY + 2 * sc, 3.6 * sc, 2.8 * sc, p.skinHi, p.skin, p.skinSh);
+      drawShadedLimb(ctx, shRX, shRY, shRX + 4 * sc, (shRY + phY) * 0.55, 4.7 * sc, 3.9 * sc, p.shirtHi, p.shirt, p.shirtSh);
+      drawShadedLimb(ctx, shRX + 4 * sc, (shRY + phY) * 0.55, phX + 4 * sc, phY + 2 * sc, 3.6 * sc, 2.8 * sc, p.skinHi, p.skin, p.skinSh);
+
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath(); ctx.roundRect(phX - 3.6 * sc, phY - 6 * sc, 7.2 * sc, 11 * sc, 1.5 * sc); ctx.fill();
+      ctx.fillStyle = '#7dd3fc';
+      ctx.fillRect(phX - 2.7 * sc, phY - 4.8 * sc, 5.4 * sc, 8.2 * sc);
+      drawAnatomicalHand(ctx, phX - 4.2 * sc, phY + 2 * sc, -0.5, sc * 0.82, 'open', p.skinHi, p.skin, p.skinSh);
+      drawAnatomicalHand(ctx, phX + 4.2 * sc, phY + 2 * sc,  0.5, sc * 0.82, 'open', p.skinHi, p.skin, p.skinSh);
+    } else if (p.activity === 'talkA' || p.activity === 'talkB') {
+      // Natural conversation gesture on inner hand when calm; lowers & braces when jolted!
+      const isA = p.activity === 'talkA';
+      const gestLift = (talkingAmt > 0.15 ? (8 + Math.sin(clk * 5.2) * 3.5) : 0) * sc;
+      const hLX = lapX - 6 * sc, hLY = lapY - (isA ? 0 : gestLift);
+      const hRX = lapX + 6 * sc, hRY = lapY - (isA ? gestLift : 0);
+      drawShadedLimb(ctx, shLX, shLY, shLX - 4 * sc, (shLY + hLY) * 0.54, 4.7 * sc, 3.9 * sc, p.shirtHi, p.shirt, p.shirtSh);
+      drawShadedLimb(ctx, shLX - 4 * sc, (shLY + hLY) * 0.54, hLX, hLY, 3.7 * sc, 2.9 * sc, p.skinHi, p.skin, p.skinSh);
+      drawShadedLimb(ctx, shRX, shRY, shRX + 4 * sc, (shRY + hRY) * 0.54, 4.7 * sc, 3.9 * sc, p.shirtHi, p.shirt, p.shirtSh);
+      drawShadedLimb(ctx, shRX + 4 * sc, (shRY + hRY) * 0.54, hRX, hRY, 3.7 * sc, 2.9 * sc, p.skinHi, p.skin, p.skinSh);
+      drawAnatomicalHand(ctx, hLX, hLY, -0.4, sc * 0.82, 'open', p.skinHi, p.skin, p.skinSh);
+      drawAnatomicalHand(ctx, hRX, hRY,  0.4, sc * 0.82, 'open', p.skinHi, p.skin, p.skinSh);
+    } else {
+      // Window-gazing relaxed posture
+      drawShadedLimb(ctx, shLX, shLY, shLX - 3 * sc, (shLY + lapY) * 0.54, 4.7 * sc, 3.9 * sc, p.shirtHi, p.shirt, p.shirtSh);
+      drawShadedLimb(ctx, shLX - 3 * sc, (shLY + lapY) * 0.54, lapX - 5 * sc, lapY, 3.7 * sc, 2.9 * sc, p.skinHi, p.skin, p.skinSh);
+      drawShadedLimb(ctx, shRX, shRY, shRX + 5 * sc, (shRY + lapY) * 0.54, 4.7 * sc, 3.9 * sc, p.shirtHi, p.shirt, p.shirtSh);
+      drawShadedLimb(ctx, shRX + 5 * sc, (shRY + lapY) * 0.54, lapX + 6 * sc, lapY - 2 * sc, 3.7 * sc, 2.9 * sc, p.skinHi, p.skin, p.skinSh);
+      drawAnatomicalHand(ctx, lapX - 5 * sc, lapY, -0.4, sc * 0.82, 'open', p.skinHi, p.skin, p.skinSh);
+      drawAnatomicalHand(ctx, lapX + 6 * sc, lapY - 2 * sc, 0.4, sc * 0.82, 'open', p.skinHi, p.skin, p.skinSh);
+    }
+  }
+
+  // Near-Side Foreground Seated Passenger (hips fixed on near seat, upper body leans gently)
+  function drawNearSeatedPassenger(ctx, seatX, seatY, H, p) {
+    const d = p.dyn;
+    const sc = H / 145;
+    const torsoLen = H * 0.30;
+    const neckLen  = H * 0.048;
+    const headR    = H * 0.072;
+    const inward   = p.side === 'left' ? 1 : -1;
+
+    const hipX = seatX, hipY = seatY - 4 * sc;
+    const torsoAng = d.hip;
+    const shX = hipX + Math.sin(torsoAng) * torsoLen;
+    const shY = hipY - Math.cos(torsoAng) * torsoLen;
+    const neckAng = torsoAng + d.neck;
+    const neckX = shX + Math.sin(neckAng * 0.85) * neckLen;
+    const neckY = shY - Math.cos(neckAng * 0.85) * neckLen;
+    const headX = neckX + Math.sin(neckAng) * (headR * 1.05);
+    const headY = neckY - Math.cos(neckAng) * (headR * 1.05);
+
+    drawShadedLimb(ctx, hipX, hipY + 3 * sc, hipX + inward * 24 * sc, hipY + 1 * sc, 9.2 * sc, 7.8 * sc, p.pantsHi, p.pants, p.pantsSh);
+
+    ctx.save();
+    ctx.translate(hipX, hipY); ctx.rotate(torsoAng);
+    const tG = ctx.createLinearGradient(-16 * sc, -torsoLen, 16 * sc, 0);
+    tG.addColorStop(0, p.shirtHi); tG.addColorStop(0.55, p.shirt); tG.addColorStop(1, p.shirtSh);
+    ctx.fillStyle = tG;
+    ctx.beginPath();
+    ctx.moveTo(-13 * sc, 5 * sc);
+    ctx.bezierCurveTo(-15.5 * sc, -torsoLen * 0.45, -17 * sc, -torsoLen * 0.85, -14.5 * sc, -torsoLen);
+    ctx.quadraticCurveTo(0, -torsoLen - 6 * sc, 14.5 * sc, -torsoLen);
+    ctx.bezierCurveTo(17 * sc, -torsoLen * 0.85, 15.5 * sc, -torsoLen * 0.45, 13 * sc, 5 * sc);
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+
+    const shInX = shX + Math.cos(torsoAng) * inward * 12 * sc;
+    const shInY = shY + Math.sin(torsoAng) * inward * 12 * sc;
+    drawShadedLimb(ctx, shInX, shInY, shInX + inward * 10 * sc, hipY - 4 * sc, 5.2 * sc, 4.2 * sc, p.shirtHi, p.shirt, p.shirtSh);
+    drawShadedLimb(ctx, shX, shY - 1 * sc, neckX, neckY, 5.0 * sc, 4.4 * sc, p.skinHi, p.skin, p.skinSh);
+    drawHead(ctx, headX, headY, neckAng, headR, p, { isRear: true });
+  }
+
+  // MAIN CARRIAGE INTERIOR RENDERER
+  function drawCabin(m, st) {
+    const { ctx, w, h } = prepCanvas($('cv-cabin'));
+
+    const ceilBotY   = h * 0.21;
+    const winTopY    = h * 0.23;
+    const winBotY    = h * 0.55;
+    const benchTopY  = h * 0.61;
+    const floorTopY  = h * 0.72;
+    const nearSeatY  = h * 0.94;
+    const railY      = h * 0.095;
+
+    // 1. CEILING, LOUVERED VENT & GLOWING LIGHT STRIPS
+    const ceilG = ctx.createLinearGradient(0, 0, 0, ceilBotY);
+    ceilG.addColorStop(0, '#cfd6df'); ceilG.addColorStop(0.5, '#e6ebf2'); ceilG.addColorStop(1, '#d3dae3');
+    ctx.fillStyle = ceilG; ctx.fillRect(0, 0, w, ceilBotY + 6);
+
+    const ventW = w * 0.72;
+    ctx.fillStyle = '#9aa4b2'; ctx.fillRect((w - ventW) / 2, 2, ventW, ceilBotY * 0.26);
+    ctx.strokeStyle = '#64748b'; ctx.lineWidth = 1;
+    for (let vx = (w - ventW) / 2 + 8; vx < (w + ventW) / 2 - 6; vx += 7) {
+      ctx.beginPath(); ctx.moveTo(vx, 3); ctx.lineTo(vx, ceilBotY * 0.25); ctx.stroke();
+    }
+
+    const lY1 = ceilBotY * 0.30, lY2 = ceilBotY * 0.52;
+    const lg = ctx.createLinearGradient(0, lY1 - 6, 0, lY2 + 12);
+    lg.addColorStop(0, 'rgba(255, 251, 235, 0)');
+    lg.addColorStop(0.35, 'rgba(255, 253, 240, 0.95)');
+    lg.addColorStop(0.65, 'rgba(255, 251, 232, 0.85)');
+    lg.addColorStop(1, 'rgba(255, 251, 235, 0)');
+    ctx.fillStyle = lg; ctx.fillRect(16, lY1 - 6, w - 32, (lY2 - lY1) + 18);
+    ctx.fillStyle = '#fffef5'; ctx.fillRect(24, lY1, w - 48, lY2 - lY1);
+
+    ctx.fillStyle = '#e2e6ec'; ctx.fillRect(0, ceilBotY * 0.58, w, ceilBotY * 0.42 + 4);
+    ctx.strokeStyle = '#b6c0ce'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(0, ceilBotY); ctx.lineTo(w, ceilBotY); ctx.stroke();
+    [0.14, 0.44, 0.74].forEach(u => {
+      ctx.fillStyle = '#f8fafc'; ctx.fillRect(w * u, ceilBotY * 0.65, w * 0.14, ceilBotY * 0.25);
+      ctx.fillStyle = '#15803d'; ctx.fillRect(w * u, ceilBotY * 0.65, w * 0.14, 2.5);
+      ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 0.8; ctx.strokeRect(w * u, ceilBotY * 0.65, w * 0.14, ceilBotY * 0.25);
+    });
+
+    // 2. FAR WALL & SUNLIT WINDOWS WITH SCROLLING ADDIS SKYLINE
+    const wallG = ctx.createLinearGradient(0, ceilBotY, 0, floorTopY);
+    wallG.addColorStop(0, '#eef1f5'); wallG.addColorStop(0.6, '#dfe4ec'); wallG.addColorStop(1, '#c7cfdb');
+    ctx.fillStyle = wallG; ctx.fillRect(0, ceilBotY, w, floorTopY - ceilBotY);
+
+    const winM = 18, winGap = 12;
+    const bayW = (w - winM * 2 - winGap * 2) / 3;
+    for (let i = 0; i < 3; i++) {
+      const bx = winM + i * (bayW + winGap);
+      ctx.save();
+      ctx.beginPath(); ctx.roundRect(bx, winTopY, bayW, winBotY - winTopY, 6); ctx.clip();
+      const skyW = ctx.createLinearGradient(0, winTopY, 0, winBotY);
+      skyW.addColorStop(0, '#6bb0e6'); skyW.addColorStop(1, '#e1f0fc');
+      ctx.fillStyle = skyW; ctx.fillRect(bx, winTopY, bayW, winBotY - winTopY);
+
+      const scroll = (st.x * 16) % 200;
+      for (let sx = bx - 200; sx < bx + bayW + 200; sx += 200) {
+        const rx = sx - scroll;
+        ctx.fillStyle = '#c8bfb2'; ctx.fillRect(rx + 8, winTopY + (winBotY - winTopY) * 0.30, 44, winBotY - winTopY);
+        ctx.fillStyle = '#43739c'; ctx.fillRect(rx + 64, winTopY + (winBotY - winTopY) * 0.14, 52, winBotY - winTopY);
+        ctx.fillStyle = '#d4a373'; ctx.fillRect(rx + 128, winTopY + (winBotY - winTopY) * 0.38, 42, winBotY - winTopY);
+        ctx.fillStyle = '#3d7450';
+        ctx.beginPath(); ctx.arc(rx + 182, winTopY + (winBotY - winTopY) * 0.78, 22, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.fillStyle = 'rgba(255,255,255,0.16)';
+      ctx.beginPath();
+      ctx.moveTo(bx + 12, winTopY); ctx.lineTo(bx + 42, winTopY);
+      ctx.lineTo(bx + 18, winBotY); ctx.lineTo(bx - 10, winBotY);
+      ctx.closePath(); ctx.fill();
+      ctx.restore();
+
+      ctx.strokeStyle = '#3b4758'; ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.roundRect(bx, winTopY, bayW, winBotY - winTopY, 6); ctx.stroke();
+    }
+
+    // 3. SPECKLED REFLECTIVE FLOOR
+    const flG = ctx.createLinearGradient(0, floorTopY, 0, h);
+    flG.addColorStop(0.0, '#464d57'); flG.addColorStop(0.45, '#3b414a'); flG.addColorStop(1.0, '#272c33');
+    ctx.fillStyle = flG; ctx.fillRect(0, floorTopY, w, h - floorTopY);
+
+    const refl = ctx.createRadialGradient(w * 0.5, floorTopY + (h - floorTopY) * 0.45, 10, w * 0.5, floorTopY + (h - floorTopY) * 0.45, w * 0.46);
+    refl.addColorStop(0, 'rgba(235, 244, 255, 0.20)');
+    refl.addColorStop(0.6, 'rgba(215, 228, 245, 0.08)');
+    refl.addColorStop(1, 'rgba(15, 23, 42, 0)');
+    ctx.fillStyle = refl; ctx.fillRect(0, floorTopY, w, h - floorTopY);
+
+    ctx.strokeStyle = 'rgba(20, 26, 36, 0.32)'; ctx.lineWidth = 1;
+    [0.22, 0.50, 0.78].forEach(u => {
+      ctx.beginPath(); ctx.moveTo(w * u, floorTopY); ctx.lineTo(w * (0.5 + (u - 0.5) * 1.32), h); ctx.stroke();
+    });
+    for (const sp of FLOOR_SPECKS) {
+      ctx.fillStyle = sp.c; ctx.fillRect(sp.u * w, floorTopY + sp.v * (h - floorTopY), sp.r, sp.r);
+    }
+
+    // 4. FAR-SIDE LONG BENCH SEAT
+    const benchL = 18, benchR = w - 18;
+    const seatBackTop = winBotY + 3;
+    const bkG = ctx.createLinearGradient(0, seatBackTop, 0, benchTopY);
+    bkG.addColorStop(0, '#3e546e'); bkG.addColorStop(1, '#29394d');
+    ctx.fillStyle = bkG;
+    ctx.beginPath(); ctx.roundRect(benchL, seatBackTop, benchR - benchL, benchTopY - seatBackTop + 3, [5, 5, 0, 0]); ctx.fill();
+    const cuG = ctx.createLinearGradient(0, benchTopY, 0, benchTopY + 13);
+    cuG.addColorStop(0, '#4f6b8c'); cuG.addColorStop(0.6, '#394f69'); cuG.addColorStop(1, '#253547');
+    ctx.fillStyle = cuG;
+    ctx.beginPath(); ctx.roundRect(benchL - 2, benchTopY, (benchR - benchL) + 4, 13, 4); ctx.fill();
+    ctx.fillStyle = '#252c36'; ctx.fillRect(benchL + 4, benchTopY + 13, (benchR - benchL) - 8, floorTopY - (benchTopY + 13) + 2);
+    ctx.fillStyle = 'rgba(0,0,0,0.32)'; ctx.fillRect(benchL, floorTopY, benchR - benchL, 5);
+
+    // 5. FAR-SIDE SITTING PASSENGERS (Normal Activities + Pause Talking on Strong Jolt + Mild Sick Cue when A>1.4)
+    const strongJolt = Math.abs(st.a) > 0.55 || Math.abs(st.j) > 0.08;
+    const seatFloorY = floorTopY + (h - floorTopY) * 0.16;
+    const availH = (floorTopY + (h - floorTopY) * 0.44) - railY;
+    const standBaseH = availH * 0.74; // Verified so raised ring is ALWAYS above head height & reachable!
+
+    for (const sp of PAX.seatFar) {
+      drawFarSeatedPassenger(ctx, w * sp.u, benchTopY + 4, seatFloorY, standBaseH * sp.scale, sp, strongJolt);
+    }
+
+    // 6. OVERHEAD STAINLESS GRAB RAIL, VERTICAL POLES & EXTRA EMPTY HANGING RINGS
+    const railG = ctx.createLinearGradient(0, railY - 3, 0, railY + 3);
+    railG.addColorStop(0, '#f8fafc'); railG.addColorStop(0.5, '#94a3b8'); railG.addColorStop(1, '#475569');
+    ctx.fillStyle = railG; ctx.fillRect(16, railY - 2.6, w - 32, 5.2);
+    [0.14, 0.36, 0.64, 0.86].forEach(u => {
+      ctx.fillStyle = '#94a3b8'; ctx.fillRect(w * u - 2.0, 0, 4.0, railY - 2);
+    });
+
+    // Background vertical safety-yellow stanchion poles flanking the aisle
+    const poleFloorY = floorTopY + (h - floorTopY) * 0.28;
+    [0.19, 0.82].forEach(u => {
+      const px = w * u;
+      ctx.fillStyle = '#475569';
+      ctx.beginPath(); ctx.ellipse(px, poleFloorY + 2, 6.5, 2.4, 0, 0, Math.PI * 2); ctx.fill();
+      const pg = ctx.createLinearGradient(px - 3, 0, px + 3, 0);
+      pg.addColorStop(0, '#fef08a'); pg.addColorStop(0.45, '#eab308'); pg.addColorStop(1, '#a16207');
+      ctx.fillStyle = pg; ctx.fillRect(px - 2.8, 0, 5.6, poleFloorY + 1);
+    });
+
+    // Empty swinging rings along the rail (between standing passengers)
+    const emptyRingR = Math.max(5.5, Math.min(8.8, standBaseH * 0.054));
+    const emptyStrapLen = Math.max(10, (floorTopY + (h - floorTopY) * 0.42 - standBaseH - standBaseH * 0.065 - emptyRingR) - railY);
+    [0.21, 0.49, 0.88].forEach(u => {
+      drawHangingRing(ctx, w * u, railY, emptyStrapLen, emptyRingR, state.strapPhi);
+    });
+
+    // 7. STANDING PASSENGERS (EACH RAISES ONE ARM ABOVE HEAD HEIGHT TO HOLD A RING!)
+    const standSorted = [...PAX.stand].sort((a, b) => a.floorV - b.floorV);
+    for (const sp of standSorted) {
+      const fx = w * sp.u;
+      const fy = floorTopY + (h - floorTopY) * sp.floorV;
+      drawStandingPassenger(ctx, fx, fy, railY, standBaseH * sp.scale, sp);
+    }
+
+    // 8. NEAR-SIDE FOREGROUND SEATED PASSENGERS (BOTH SIDES) & DOORWAY FRAMING
+    drawNearSeatedPassenger(ctx, w * PAX.seatNear[0].u, nearSeatY, standBaseH * PAX.seatNear[0].scale, PAX.seatNear[0]);
+    drawNearSeatedPassenger(ctx, w * PAX.seatNear[1].u, nearSeatY, standBaseH * PAX.seatNear[1].scale, PAX.seatNear[1]);
+
+    const nearSeatTop = h * 0.85;
+    [true, false].forEach(isLeft => {
+      const bw = w * 0.14;
+      const bx = isLeft ? 0 : w - bw;
+      const ng = ctx.createLinearGradient(0, nearSeatTop, 0, h);
+      ng.addColorStop(0, '#3f536b'); ng.addColorStop(1, '#1f2b3a');
+      ctx.fillStyle = ng;
+      ctx.beginPath();
+      ctx.roundRect(bx, nearSeatTop + 14, bw, h - nearSeatTop, isLeft ? [0, 10, 0, 0] : [10, 0, 0, 0]);
+      ctx.fill();
+      ctx.strokeStyle = '#64748b'; ctx.lineWidth = 1.2; ctx.stroke();
+    });
+
+    [0, 1].forEach(isRight => {
+      const fw = 12, fx = isRight ? w - fw : 0;
+      const fg = ctx.createLinearGradient(fx, 0, fx + fw, 0);
+      fg.addColorStop(isRight ? 1 : 0, '#475569'); fg.addColorStop(isRight ? 0 : 1, '#94a3b8');
+      ctx.fillStyle = fg; ctx.fillRect(fx, 0, fw, h);
+      ctx.strokeStyle = 'rgba(15,23,42,0.28)'; ctx.lineWidth = 1;
+      for (let ry = 10; ry < h; ry += 12) { ctx.beginPath(); ctx.moveTo(fx, ry); ctx.lineTo(fx + fw, ry); ctx.stroke(); }
+    });
+
+    // Live a(t) & j(t) badge + travel direction
+    const info = `a(t) = ${st.a >= 0 ? '+' : ''}${st.a.toFixed(2)} m/s²  |  j(t) = ${st.j >= 0 ? '+' : ''}${st.j.toFixed(3)} m/s³`;
+    ctx.font = '700 10.5px ui-monospace, Menlo, monospace';
+    const tw = ctx.measureText(info).width + 16;
+    ctx.fillStyle = 'rgba(10, 18, 32, 0.86)';
+    ctx.beginPath(); ctx.roundRect(16, 5, tw, 19, 5); ctx.fill();
+    ctx.fillStyle = Math.abs(st.a) > 0.9 ? '#fca5a5' : '#e2e8f0';
+    ctx.textAlign = 'left';
+    ctx.fillText(info, 24, 18);
+
+    ctx.fillStyle = 'rgba(10, 18, 32, 0.78)';
+    ctx.beginPath(); ctx.roundRect(w - 110, 5, 94, 19, 5); ctx.fill();
+    ctx.fillStyle = '#cbd5e1'; ctx.font = '700 10px ui-monospace, Menlo, monospace'; ctx.textAlign = 'right';
+    ctx.fillText('Travel ──▶', w - 22, 18);
+  }
+
+  // =========================================================================
+  // 3. INTERACTIVE DRAGGABLE VELOCITY-TIME GRAPH (UNCHANGED)
+  // =========================================================================
+  function drawGraph(m, st) {
+    const { ctx, w, h } = prepCanvas($('cv-graph'));
+    ctx.fillStyle = '#091120';
+    ctx.fillRect(0, 0, w, h);
+    if (!m.possible) return;
+
+    const padL = 46, padR = 16, padT = 28, padB = 28;
+    const pw = Math.max(40, w - padL - padR);
+    const ph = Math.max(40, h - padT - padB);
+    const vMax = 12.0;
+    const tMax = Math.max(120, Math.ceil(m.T / 10) * 10);
+
+    graphGeom.padL = padL; graphGeom.padR = padR;
+    graphGeom.padT = padT; graphGeom.padB = padB;
+    graphGeom.pw = pw; graphGeom.tMax = tMax;
+
+    const mapX = tv => padL + (tv / tMax) * pw;
+    const mapY = vv => padT + (1 - vv / vMax) * ph;
+
+    const x0 = mapX(0), xA = mapX(m.ta), xC = mapX(m.ta + m.tc), xB = mapX(m.T);
+
+    ctx.fillStyle = 'rgba(245, 158, 11, 0.11)'; ctx.fillRect(x0, padT, xA - x0, ph);
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.09)'; ctx.fillRect(xA, padT, xC - xA, ph);
+    ctx.fillStyle = 'rgba(34, 197, 94, 0.11)';  ctx.fillRect(xC, padT, xB - xC, ph);
+
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)'; ctx.lineWidth = 1; ctx.setLineDash([4, 4]);
+    [xA, xC].forEach(bx => { ctx.beginPath(); ctx.moveTo(bx, padT); ctx.lineTo(bx, padT + ph); ctx.stroke(); });
+    ctx.setLineDash([]);
+
+    ctx.strokeStyle = '#1b2c4a'; ctx.lineWidth = 1;
+    ctx.font = '600 10px ui-monospace, Menlo, monospace'; ctx.textAlign = 'right';
+    for (let gv = 0; gv <= 12; gv += 3) {
+      const yy = mapY(gv);
+      ctx.beginPath(); ctx.moveTo(padL, yy); ctx.lineTo(w - padR, yy); ctx.stroke();
+      ctx.fillStyle = '#8da4c4'; ctx.fillText(`${gv}`, padL - 6, yy + 3.5);
+    }
+
+    ctx.textAlign = 'center';
+    const tStep = tMax > 140 ? 30 : 20;
+    for (let gt = 0; gt <= tMax; gt += tStep) {
+      const xx = mapX(gt);
+      ctx.beginPath(); ctx.moveTo(xx, padT); ctx.lineTo(xx, padT + ph); ctx.stroke();
+      ctx.fillStyle = '#8da4c4'; ctx.fillText(`${gt}s`, xx, padT + ph + 14);
+    }
+
+    ctx.font = '700 10.5px system-ui, sans-serif'; ctx.textAlign = 'center';
+    const lblY = padT + ph - 8;
+    if (xA - x0 > 38) { ctx.fillStyle = '#fcd34d'; ctx.fillText(xA - x0 > 74 ? 'Acceleration' : 'Accel', (x0 + xA) * 0.5, lblY); }
+    if (xC - xA > 36) { ctx.fillStyle = '#7dd3fc'; ctx.fillText(xC - xA > 60 ? 'Cruising' : 'Cruise', (xA + xC) * 0.5, lblY); }
+    if (xB - xC > 36) { ctx.fillStyle = '#86efac'; ctx.fillText(xB - xC > 52 ? 'Braking' : 'Brake', (xC + xB) * 0.5, lblY); }
+
+    ctx.fillStyle = '#cbd5e1'; ctx.font = '700 10.5px system-ui, sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('Time (s)', padL + pw / 2, h - 3);
+    ctx.save(); ctx.translate(13, padT + ph / 2); ctx.rotate(-Math.PI / 2); ctx.fillText('Velocity (m/s)', 0, 0); ctx.restore();
+
+    const N = 260;
+    ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    for (let i = 0; i <= N; i++) {
+      const ti = (m.T * i) / N, vi = evalAt(m, ti).v;
+      const xx = mapX(ti), yy = mapY(vi);
+      i === 0 ? ctx.moveTo(xx, yy) : ctx.lineTo(xx, yy);
+    }
+    ctx.stroke();
+
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.20)';
+    ctx.beginPath(); ctx.moveTo(mapX(0), mapY(0));
+    const curN = Math.max(1, Math.round((state.t / m.T) * N));
+    for (let i = 0; i <= curN; i++) {
+      const ti = Math.min(state.t, (m.T * i) / N);
+      ctx.lineTo(mapX(ti), mapY(evalAt(m, ti).v));
+    }
+    ctx.lineTo(mapX(state.t), mapY(0)); ctx.closePath(); ctx.fill();
+
+    const px = mapX(state.t), py = mapY(st.v);
+    ctx.strokeStyle = '#f97316'; ctx.lineWidth = 2.6;
+    ctx.beginPath(); ctx.moveTo(px, padT - 4); ctx.lineTo(px, padT + ph); ctx.stroke();
+
+    const tag = `t = ${state.t.toFixed(1)} s`;
+    ctx.font = '700 11px ui-monospace, Menlo, monospace';
+    const pillW = ctx.measureText(tag).width + 16;
+    const pillX = Math.max(padL, Math.min(w - padR - pillW, px - pillW / 2));
+    ctx.fillStyle = state.draggingGraph ? '#ea580c' : '#f97316';
+    ctx.beginPath(); ctx.roundRect(pillX, 4, pillW, 20, 6); ctx.fill();
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center';
+    ctx.fillText(tag, pillX + pillW / 2, 17.5);
+
+    ctx.fillStyle = 'rgba(249, 115, 22, 0.32)';
+    ctx.beginPath(); ctx.arc(px, py, 12, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#f97316';
+    ctx.beginPath(); ctx.arc(px, py, 7.2, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.2; ctx.stroke();
+  }
+
+  function scrubFromClientX(clientX) {
+    const m = computeModel();
+    if (!m.possible) return;
+    const rect = $('cv-graph').getBoundingClientRect();
+    const x = clientX - rect.left;
+    const frac = (x - graphGeom.padL) / Math.max(1, graphGeom.pw);
+    const tNew = Math.max(0, Math.min(m.T, frac * graphGeom.tMax));
+    state.playing = false;
+    state.t = tNew;
+    snapBiomechanicsAt(m, tNew);
+  }
+
+  const graphEl = $('cv-graph');
+  graphEl.addEventListener('pointerdown', e => {
+    const m = computeModel();
+    if (!m.possible) return;
+    state.draggingGraph = true;
+    graphEl.setPointerCapture(e.pointerId);
+    scrubFromClientX(e.clientX);
+  });
+  graphEl.addEventListener('pointermove', e => { if (state.draggingGraph) scrubFromClientX(e.clientX); });
+  const endScrub = () => { state.draggingGraph = false; };
+  graphEl.addEventListener('pointerup', endScrub);
+  graphEl.addEventListener('pointercancel', endScrub);
+
+  // =========================================================================
+  // UI UPDATE & 60 FPS RENDER LOOP
+  // =========================================================================
+  function updateUI(m, st) {
+    $('val-v').textContent = `${state.V.toFixed(2)} m/s`;
+    $('sub-v').textContent = `${(state.V * 3.6).toFixed(1)} km/h`;
+    $('val-a').textContent = `${state.A.toFixed(3)} m/s²`;
+    $('val-b').textContent = `${state.B.toFixed(3)} m/s²`;
+    $('sub-ta').textContent = `ta = ${m.ta.toFixed(1)} s`;
+    $('sub-tb').textContent = `tb = ${m.tb.toFixed(1)} s`;
+
+    $('out-energy').textContent = `${m.erMin.toFixed(3)}–${m.erMax.toFixed(3)} kWh`;
+    $('out-jerk').textContent = `${m.peakJerk.toFixed(3)} m/s³`;
+
+    $('warn-track').classList.toggle('show', !m.possible);
+    $('warn-graph').classList.toggle('show', !m.possible);
+    $('kpi-time').classList.toggle('warn', !m.possible);
+    $('illus-note').classList.toggle('show', isSickActive());
+
+    if (!m.possible) {
+      $('out-time').textContent = 'Not possible';
+      $('out-tcur').textContent = 'tc < 0 on 621.45 m';
+      $('out-jcur').textContent = 'Not possible on this distance';
+      $('graph-note').textContent = 'Not possible on this distance';
+      $('corridor-status').textContent = 'Not possible on this distance';
+    } else {
+      $('out-time').textContent = `${m.T.toFixed(2)} s`;
+      $('out-tcur').textContent = `Elapsed: ${state.t.toFixed(1)} s`;
+      $('out-jcur').textContent = `Live j: ${st.j >= 0 ? '+' : ''}${st.j.toFixed(3)} m/s³`;
+      $('graph-note').textContent = `ta=${m.ta.toFixed(1)}s · tc=${m.tc.toFixed(1)}s · tb=${m.tb.toFixed(1)}s`;
+      $('corridor-status').textContent = `t = ${state.t.toFixed(1)} / ${m.T.toFixed(1)} s · x = ${st.x.toFixed(1)} m · v = ${(st.v * 3.6).toFixed(1)} km/h · ${st.phase}`;
+    }
+
+    $('btn-play').textContent = state.playing ? 'Pause' : 'Play';
+    $('btn-base').classList.toggle('preset-active', state.preset === 'base');
+    $('btn-comfort').classList.toggle('preset-active', state.preset === 'comfort');
+  }
+
+  function renderFrame(dtReal) {
+    const m = computeModel();
+    state.simClock += dtReal;
+
+    if (!m.possible) {
+      state.playing = false;
+      state.t = 0;
+    } else if (state.playing) {
+      state.t += dtReal * PLAY_SPEED;
+      state.carClock += dtReal;
+      if (state.t >= m.T) {
+        state.t = m.T;
+        state.playing = false;
+      }
+    } else if (state.t > m.T) {
+      state.t = m.T;
+    }
+
+    const st = evalAt(m, state.t);
+
+    if (!state.draggingGraph) {
+      stepBiomechanics(m, st, dtReal);
+    }
+
+    updateUI(m, st);
+    drawTrack(m, st);
+    drawCabin(m, st);
+    drawGraph(m, st);
+  }
+
+  // =========================================================================
+  // SLIDERS & BUTTONS (UNCHANGED)
+  // =========================================================================
+  function onSliderChange(fromA = false) {
+    state.V = parseFloat($('sl-v').value);
+    state.A = parseFloat($('sl-a').value);
+    state.B = parseFloat($('sl-b').value);
+    state.preset = '';
+    if (fromA || state.A <= 1.4) {
+      state.sickDismissed = false;
+    }
+    const m = computeModel();
+    if (!m.possible) {
+      state.playing = false;
+      state.t = 0;
+      resetAllPassengers();
+    } else {
+      if (state.t > m.T) state.t = m.T;
+      if (!state.playing) snapBiomechanicsAt(m, state.t);
+    }
+  }
+  $('sl-v').addEventListener('input', () => onSliderChange(false));
+  $('sl-a').addEventListener('input', () => onSliderChange(true));
+  $('sl-b').addEventListener('input', () => onSliderChange(false));
+
+  $('btn-play').onclick = () => {
+    const m = computeModel();
+    if (!m.possible) return;
+    if (!state.playing && state.t >= m.T - 0.01) {
+      state.t = 0;
+      resetAllPassengers();
+    }
+    if (!state.playing && state.A > 1.4) {
+      state.sickDismissed = false;
+    }
+    state.playing = !state.playing;
+  };
+
+  $('btn-reset').onclick = () => {
+    state.playing = false;
+    state.t = 0;
+    state.sickDismissed = true;
+    resetAllPassengers();
+  };
+
+  function applyPreset(key, V, A, B) {
+    state.V = V; state.A = A; state.B = B;
+    $('sl-v').value = V;
+    $('sl-a').value = A;
+    $('sl-b').value = B;
+    state.preset = key;
+    state.t = 0;
+    state.sickDismissed = false;
+    resetAllPassengers();
+    state.playing = true;
+  }
+
+  $('btn-base').onclick = () => applyPreset('base', 10.8942, 0.743, 0.854);
+  $('btn-comfort').onclick = () => applyPreset('comfort', 7.77935, 0.456, 0.456);
+
+  let last = performance.now();
+  function loop(now) {
+    requestAnimationFrame(loop);
+    const dt = Math.min(0.04, (now - last) / 1000 || 0.016);
+    last = now;
+    renderFrame(dt);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

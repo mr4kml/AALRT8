@@ -1,0 +1,224 @@
+@import "tailwindcss";
+
+:root {
+  --sit-teal-deep: #041c23;
+  --sit-teal-canvas: #0b414b;
+  --sit-teal-card: #08272e;
+  --sit-teal-card-border: rgba(204, 226, 224, 0.16);
+  --sit-teal-line: rgba(162, 200, 199, 0.22);
+  --sit-sage-light: #e2eeec;
+  --sit-sage-panel: #eef5f4;
+  --sit-orange: #f05a22;
+  --sit-orange-hover: #dc4c17;
+  --sit-ink-light: #e7f0ef;
+  --sit-ink-muted: #b8cecc;
+  --sit-ink-dark: #0b333d;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    background-color: var(--sit-teal-deep);
+    font-family: 'DM Sans', system-ui, -apple-system, sans-serif;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: 'Plus Jakarta Sans', 'DM Sans', system-ui, sans-serif;
+  }
+
+  .font-mono-data {
+    font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Crisp non-blurred translucent-look surfaces over WebGL (zero backdrop-filter!) */
+.hud-pill {
+  background-color: rgba(4, 25, 31, 0.88);
+  border: 1px solid rgba(190, 220, 218, 0.2);
+  box-shadow: 0 8px 24px rgba(0, 10, 14, 0.36);
+}
+
+.card-main-light {
+  background-color: rgba(226, 238, 236, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  box-shadow: 0 24px 60px rgba(0, 14, 18, 0.42);
+}
+
+.card-sub-light {
+  background-color: rgba(242, 248, 247, 0.97);
+  border: 1.5px solid rgba(240, 90, 34, 0.72);
+  box-shadow: 0 24px 64px rgba(0, 14, 18, 0.46), 0 0 28px rgba(240, 90, 34, 0.14);
+}
+
+.card-sub-dark {
+  background-color: rgba(7, 34, 40, 0.94);
+  border: 1.5px solid rgba(240, 90, 34, 0.72);
+  box-shadow: 0 26px 68px rgba(0, 12, 16, 0.54), 0 0 28px rgba(240, 90, 34, 0.16);
+}
+
+.card-closing-dark {
+  background-color: rgba(7, 31, 37, 0.94);
+  border: 1px solid rgba(190, 220, 218, 0.18);
+  box-shadow: 0 32px 84px rgba(0, 10, 14, 0.6);
+}
+
+/* Title text scrim for direct readability over live 3D scene */
+.hero-title-shadow {
+  text-shadow: 0 6px 28px rgba(2, 18, 24, 0.85), 0 2px 8px rgba(2, 18, 24, 0.75);
+}
+
+.slide-surface-dark {
+  background: radial-gradient(circle at 85% 15%, rgba(28, 102, 114, 0.35), transparent 55%),
+    linear-gradient(155deg, #093a44 0%, #0d4651 55%, #07313a 100%);
+}
+
+.slide-surface-closing {
+  background: radial-gradient(circle at 22% 42%, rgba(24, 92, 104, 0.38), transparent 50%),
+    linear-gradient(145deg, #05252c 0%, #093943 60%, #062b33 100%);
+}
+
+.slide-surface-card {
+  background: linear-gradient(180deg, rgba(22, 92, 104, 0.88) 0%, rgba(16, 76, 87, 0.94) 100%);
+  border: 1px solid rgba(204, 226, 224, 0.14);
+}
+
+.slide-surface-orange {
+  background: linear-gradient(155deg, #f3632c 0%, #e6511a 100%);
+}
+
+.slide-heading-rule {
+  height: 3px;
+  background-color: var(--sit-orange);
+  border-radius: 999px;
+}
+
+.slide-content-editable {
+  outline: 1px dashed rgba(240, 90, 34, 0.55);
+  outline-offset: 3px;
+  border-radius: 4px;
+  cursor: text;
+}
+
+.slide-content-editable:focus {
+  outline: 2px solid #f05a22;
+  background-color: rgba(240, 90, 34, 0.08);
+}
+
+.slide-content-editable-light:focus {
+  outline: 2px solid #f05a22;
+  background-color: rgba(240, 90, 34, 0.1);
+}
+
+/* Custom sleek scrollbar inside floating cards */
+.card-scroll::-webkit-scrollbar {
+  width: 5px;
+}
+.card-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.card-scroll::-webkit-scrollbar-thumb {
+  background: rgba(11, 51, 61, 0.24);
+  border-radius: 999px;
+}
+.card-scroll-dark::-webkit-scrollbar {
+  width: 5px;
+}
+.card-scroll-dark::-webkit-scrollbar-track {
+  background: transparent;
+}
+.card-scroll-dark::-webkit-scrollbar-thumb {
+  background: rgba(207, 224, 221, 0.22);
+  border-radius: 999px;
+}
+
+/* Range slider styling matched to SIT palette */
+input[type='range'].sit-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(204, 226, 224, 0.22);
+  outline: none;
+}
+
+input[type='range'].sit-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: #f05a22;
+  border: 2px solid #e7f0ef;
+  cursor: pointer;
+}
+
+/* Smooth panel entrance animations */
+@keyframes cardEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-card-enter {
+  animation: cardEnter 280ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Print / Export to PDF — each slide becomes one crisp 16:9 landscape page */
+@page {
+  size: 1280px 720px;
+  margin: 0;
+}
+
+@media print {
+  html,
+  body,
+  #root {
+    height: auto !important;
+    overflow: visible !important;
+    background: #093a44 !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-deck {
+    display: block !important;
+  }
+
+  .print-slide-page {
+    width: 1280px !important;
+    height: 720px !important;
+    page-break-after: always;
+    break-after: page;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .print-slide-page:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-card-enter {
+    animation: none;
+  }
+}

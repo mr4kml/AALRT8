@@ -1,0 +1,6 @@
+{
+  "name": "AALRT Interactive Presentation Deck",
+  "description": "Web-based presentation template modeled on the Group 8 AALRT Calculus I deck with editable slides, presenter mode, overview grid, speaker notes, and a live quintic velocity simulation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
